@@ -50,11 +50,11 @@ test("runs a whole intent with a stand-in model and grades it", async () => {
   expect(usage).toMatchObject({ modelCalls: 6, inputTokens: 600, outputTokens: 60 });
 
   const runs = [{ intent: intent(7), outcome, usage, result }];
-  expect(summarise(runs, "gemini-3.1-flash-lite")).toMatchObject({
+  expect(summarise(runs, "gemini-3.5-flash-lite")).toMatchObject({
     passed: 1,
     averageToolCalls: 4,
     refusedByGuardrails: 1,
-    averageCostUsd: (600 * 0.25 + 60 * 1.5) / 1_000_000,
+    averageCostUsd: (600 * 0.3 + 60 * 2.5) / 1_000_000,
   });
   expect(toMarkdown(runs, "unknown-model", "2026-12-24")).toContain("no published price");
 });

@@ -16,7 +16,7 @@ export type Usage = {
   cachedTokens: number;
   outputTokens: number;
   modelCalls: number;
-  /** Time spent on each answer, in milliseconds. */
+  /** Milliseconds per answer, without time spent waiting for rate limits. */
   turnMs: number[];
 };
 
@@ -45,7 +45,11 @@ function nextUserLine(intent: Intent, turns: Turn[]): string | null {
 }
 
 /** Runs one intent with a fresh user, a scripted person and the real agent. */
-export async function runIntent(intent: Intent, model?: LanguageModel) {
+export async function runIntent(
+  intent: Intent,
+  model?: LanguageModel,
+  waitedMs: () => number = () => 0,
+) {
   const { profile } = evalProfileInput.parse(intent.profile);
   const { token } = await createEvalUser(profile);
   const user = await findUserByToken(token, "mcp");
@@ -65,9 +69,9 @@ export async function runIntent(intent: Intent, model?: LanguageModel) {
   while (line !== null && turns.length < MAX_TURNS) {
     messages.push({ role: "user", content: line });
     const genie = await createGenie(user.id, model);
-    const started = performance.now();
+    const started = performance.now() - waitedMs();
     const result = await genie.generate({ messages });
-    usage.turnMs.push(Math.round(performance.now() - started));
+    usage.turnMs.push(Math.round(performance.now() - waitedMs() - started));
     messages.push(...result.responseMessages);
 
     const tools: ToolCall[] = [];

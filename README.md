@@ -2,7 +2,7 @@
 
 Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
-It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. **Genie and the evals have not been run against a real Gemini model yet**, only against a scripted stand-in.
+It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. **The full evals have not been run yet.** Genie has only been tried on a few sample intents with a real Gemini model.
 
 ## Run it locally
 
@@ -115,7 +115,7 @@ Log in, save a profile and open `/chat`. Replies stream in, each tool call shows
 - **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
 - **Ask or act.** It acts when it knows what kind of food you want. It asks one short question when it does not ("something nice"), or when a reference points to nothing ("make it two" with an empty cart).
-- **Model.** `gemini-3.1-flash-lite` by default. Set `GENIE_MODEL` to change it.
+- **Model.** `gemini-3.5-flash-lite` by default. Set `GENIE_MODEL` to change it.
 
 ## Evals
 

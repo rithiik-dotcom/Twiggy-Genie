@@ -9,7 +9,7 @@ import {
 } from "ai";
 import { createMcpServer, INSTRUCTIONS } from "@/mcp/server";
 
-export const DEFAULT_MODEL = "gemini-3.1-flash-lite";
+export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 /** Enough for search, menu, cart edits and a preview, and stops a loop. */
 const MAX_STEPS = 12;
 
@@ -28,7 +28,7 @@ Ask or act:
 - If a dish is refused for diet or allergies, say why and offer something that is safe. Never suggest removing an allergy.
 
 Style:
-- Reply in the user's language, including Hinglish. Two or three short sentences.
+- Reply in the language of the user's own messages: English to English, Hinglish only to Hinglish. Two or three short sentences.
 - Plain text only: no Markdown, no tables, no ids.
 - Before asking for a yes, state the dishes, quantities, total in ₹, delivery time, address and any warnings.`;
 

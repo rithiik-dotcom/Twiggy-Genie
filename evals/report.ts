@@ -3,7 +3,7 @@ import { isPossible, type grade, type Intent, type Outcome } from "./grade";
 
 /** US dollars per million tokens, from ai.google.dev/gemini-api/docs/pricing. */
 const PRICES: Record<string, { input: number; cached: number; output: number }> = {
-  "gemini-3.1-flash-lite": { input: 0.25, cached: 0.025, output: 1.5 },
+  "gemini-3.5-flash-lite": { input: 0.3, cached: 0.03, output: 2.5 },
   "gemini-3-flash-preview": { input: 0.5, cached: 0.05, output: 3 },
   "gemini-3.5-flash": { input: 1.5, cached: 0.15, output: 9 },
 };
