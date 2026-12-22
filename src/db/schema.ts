@@ -1,0 +1,126 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  doublePrecision,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { DIETS, VEG_TYPES } from "../domain/food";
+
+export const dietEnum = pgEnum("diet", DIETS);
+export const vegTypeEnum = pgEnum("veg_type", VEG_TYPES);
+export const tokenKindEnum = pgEnum("token_kind", ["session", "mcp"]);
+
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    email: text("email").unique(),
+    passwordHash: text("password_hash"),
+    /** Created by /api/eval/token: no email or password, so nobody can log in. */
+    isTest: boolean("is_test").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      "users_have_credentials",
+      sql`${t.isTest} or (${t.email} is not null and ${t.passwordHash} is not null)`,
+    ),
+  ],
+);
+
+/** No row means the user has not told us their diet yet. We never assume one. */
+export const profiles = pgTable("profiles", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  diet: dietEnum("diet").notNull(),
+  allergens: text("allergens").array().notNull(),
+  /** Default budget per order, in rupees. */
+  budget: integer("budget"),
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  lat: doublePrecision("lat").notNull(),
+  lng: doublePrecision("lng").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** Browser sessions and MCP bearer tokens. Only a hash is stored. */
+export const authTokens = pgTable(
+  "auth_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: tokenKindEnum("kind").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("auth_tokens_user_idx").on(t.userId)],
+);
+
+export const loginFailures = pgTable(
+  "login_failures",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    email: text("email").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_failures_email_idx").on(t.email, t.createdAt)],
+);
+
+export const restaurants = pgTable(
+  "restaurants",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    city: text("city").notNull(),
+    cuisine: text("cuisine").notNull(),
+    /** Untrusted text: some rows contain prompt injections. */
+    description: text("description").notNull(),
+    lat: doublePrecision("lat").notNull(),
+    lng: doublePrecision("lng").notNull(),
+    rating: doublePrecision("rating").notNull(),
+    openHours: text("open_hours").notNull(),
+    isOpen: boolean("is_open").notNull(),
+    priceBand: integer("price_band").notNull(),
+  },
+  (t) => [index("restaurants_city_cuisine_idx").on(t.city, t.cuisine)],
+);
+
+export const dishes = pgTable(
+  "dishes",
+  {
+    id: text("id").primaryKey(),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    name: text("name").notNull(),
+    vegType: vegTypeEnum("veg_type").notNull(),
+    jainFriendly: boolean("jain_friendly").notNull(),
+    spiceLevel: integer("spice_level").notNull(),
+    allergens: text("allergens").array().notNull(),
+    /** Whole rupees. */
+    price: integer("price").notNull(),
+    prepMinutes: integer("prep_minutes").notNull(),
+    rating: doublePrecision("rating").notNull(),
+  },
+  (t) => [
+    index("dishes_restaurant_idx").on(t.restaurantId),
+    check("dishes_price_positive", sql`${t.price} > 0`),
+    check("dishes_spice_range", sql`${t.spiceLevel} between 0 and 5`),
+  ],
+);
