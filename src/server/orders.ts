@@ -1,0 +1,245 @@
+import { createHash, randomBytes } from "node:crypto";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { z } from "zod";
+import { getDb, type Db } from "@/db/client";
+import { confirmations, orderItems, orders, restaurants } from "@/db/schema";
+import { orderProgress } from "@/domain/order-status";
+import {
+  assertOrderable,
+  clearCart,
+  loadCart,
+  lockUser,
+  publicCart,
+  type LoadedCart,
+} from "./carts";
+import { HttpError } from "./http";
+import { requireProfile, type Profile } from "./profiles";
+
+const CONFIRMATION_LIFETIME_MS = 10 * 60 * 1000;
+const RECENT_ORDERS = 20;
+
+export const placeOrderInput = z.strictObject({
+  confirmation_id: z.string().max(100),
+});
+
+const newId = (prefix: string) =>
+  `${prefix}_${randomBytes(12).toString("base64url")}`;
+
+/** Simulated minutes per real minute. 5 delivers a 30 minute order in 6. */
+function simulatorSpeed() {
+  return z.coerce.number().positive().parse(process.env.ORDER_SPEED || 5);
+}
+
+/** Changes if the dishes, quantities, prices or delivery address change. */
+function hashCart(cart: LoadedCart, { address, lat, lng }: Profile) {
+  const lines = cart.lines
+    .map(({ dish, quantity }) => [dish.id, quantity, dish.price])
+    .sort();
+  return createHash("sha256")
+    .update(JSON.stringify([lines, address, lat, lng]))
+    .digest("hex");
+}
+
+async function loadOrderableCart(tx: Db, userId: string, profile: Profile) {
+  const cart = await loadCart(tx, userId, profile);
+  const { restaurant, etaMinutes } = cart;
+  if (!restaurant || etaMinutes === null) {
+    throw new HttpError(409, "empty_cart", "Your cart is empty");
+  }
+  for (const line of cart.lines) assertOrderable(line, profile);
+  return { ...cart, restaurant, etaMinutes };
+}
+
+export async function previewOrder(userId: string) {
+  return getDb().transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const profile = await requireProfile(userId, tx);
+    const cart = await loadOrderableCart(tx, userId, profile);
+
+    // Only the newest preview can be confirmed.
+    await tx
+      .delete(confirmations)
+      .where(
+        and(eq(confirmations.userId, userId), isNull(confirmations.usedAt)),
+      );
+    const id = newId("cnf");
+    const expiresAt = new Date(Date.now() + CONFIRMATION_LIFETIME_MS);
+    await tx
+      .insert(confirmations)
+      .values({ id, userId, cartHash: hashCart(cart, profile), expiresAt });
+
+    return {
+      confirmation_id: id,
+      expires_at: expiresAt.toISOString(),
+      address: profile.address,
+      ...publicCart(cart, profile),
+    };
+  });
+}
+
+export async function placeOrder(
+  userId: string,
+  { confirmation_id }: z.output<typeof placeOrderInput>,
+) {
+  return getDb().transaction(async (tx) => {
+    // Two calls with the same id wait here, so the second one sees it used.
+    await lockUser(tx, userId);
+    const [confirmation] = await tx
+      .select()
+      .from(confirmations)
+      .where(
+        and(
+          eq(confirmations.id, confirmation_id),
+          eq(confirmations.userId, userId),
+        ),
+      );
+    if (!confirmation) {
+      throw new HttpError(
+        409,
+        "invalid_confirmation",
+        "This confirmation id is not valid. Preview the order again",
+      );
+    }
+    const now = new Date();
+    if (confirmation.usedAt) {
+      throw new HttpError(
+        409,
+        "confirmation_used",
+        "This confirmation id already placed an order",
+      );
+    }
+    if (confirmation.expiresAt <= now) {
+      throw new HttpError(
+        409,
+        "confirmation_expired",
+        "This confirmation id has expired. Preview the order again",
+      );
+    }
+
+    // Check everything again: the profile or restaurant may have changed.
+    const profile = await requireProfile(userId, tx);
+    const cart = await loadOrderableCart(tx, userId, profile);
+    if (hashCart(cart, profile) !== confirmation.cartHash) {
+      throw new HttpError(
+        409,
+        "cart_changed",
+        "The cart or address changed after the preview. Preview the order again",
+      );
+    }
+
+    const [order] = await tx
+      .insert(orders)
+      .values({
+        id: newId("ord"),
+        userId,
+        restaurantId: cart.restaurant.id,
+        confirmationId: confirmation.id,
+        address: profile.address,
+        total: cart.total,
+        prepMinutes: cart.prepMinutes,
+        etaMinutes: cart.etaMinutes,
+        speed: simulatorSpeed(),
+        placedAt: now,
+      })
+      .returning();
+    await tx.insert(orderItems).values(
+      cart.lines.map(({ dish, quantity }) => ({
+        orderId: order.id,
+        dishId: dish.id,
+        name: dish.name,
+        price: dish.price,
+        quantity,
+      })),
+    );
+    await tx
+      .update(confirmations)
+      .set({ usedAt: now })
+      .where(eq(confirmations.id, confirmation.id));
+    await clearCart(tx, userId);
+    return trackOrder(userId, order.id, tx);
+  });
+}
+
+async function findOrders(db: Db, userId: string, orderId?: string) {
+  const rows = await db
+    .select({ order: orders, restaurantName: restaurants.name })
+    .from(orders)
+    .innerJoin(restaurants, eq(restaurants.id, orders.restaurantId))
+    .where(
+      and(
+        eq(orders.userId, userId),
+        orderId === undefined ? undefined : eq(orders.id, orderId),
+      ),
+    )
+    .orderBy(desc(orders.placedAt))
+    .limit(RECENT_ORDERS);
+  const items = await db
+    .select()
+    .from(orderItems)
+    .where(
+      inArray(
+        orderItems.orderId,
+        rows.map(({ order }) => order.id),
+      ),
+    )
+    .orderBy(asc(orderItems.dishId));
+
+  const now = new Date();
+  return rows.map(({ order, restaurantName }) => {
+    const progress = orderProgress(order, now);
+    return {
+      order_id: order.id,
+      status: progress.status,
+      minutes_left: progress.minutesLeft,
+      can_cancel: progress.canCancel,
+      restaurant: { id: order.restaurantId, name: restaurantName },
+      items: items
+        .filter((item) => item.orderId === order.id)
+        .map(({ dishId, name, price, quantity }) => ({
+          dish_id: dishId,
+          name,
+          price,
+          quantity,
+        })),
+      total: order.total,
+      address: order.address,
+      eta_minutes: order.etaMinutes,
+      timeline: progress.timeline.map(({ status, at }) => ({
+        status,
+        at: at.toISOString(),
+      })),
+    };
+  });
+}
+
+export const listOrders = (userId: string) => findOrders(getDb(), userId);
+
+export async function trackOrder(
+  userId: string,
+  orderId: string,
+  db: Db = getDb(),
+) {
+  const [order] = await findOrders(db, userId, orderId);
+  if (!order) throw new HttpError(404, "order_not_found", "No such order");
+  return order;
+}
+
+export async function cancelOrder(userId: string, orderId: string) {
+  return getDb().transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const order = await trackOrder(userId, orderId, tx);
+    if (order.status === "CANCELLED") return order;
+    if (!order.can_cancel) {
+      throw new HttpError(
+        409,
+        "too_late_to_cancel",
+        "The kitchen has already started, so this order cannot be cancelled",
+      );
+    }
+    await tx
+      .update(orders)
+      .set({ cancelledAt: new Date() })
+      .where(eq(orders.id, orderId));
+    return trackOrder(userId, orderId, tx);
+  });
+}

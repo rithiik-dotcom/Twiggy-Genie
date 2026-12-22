@@ -3,6 +3,17 @@ export type Diet = (typeof DIETS)[number];
 
 export const VEG_TYPES = ["veg", "egg", "nonveg"] as const;
 
+export const CUISINES = [
+  "Biryani",
+  "Chinese",
+  "Desserts",
+  "Healthy",
+  "North Indian",
+  "Seafood",
+  "South Indian",
+  "Street Food",
+] as const;
+
 /** Every allergen that appears on a dish in the dataset. */
 export const ALLERGENS = [
   "dairy",

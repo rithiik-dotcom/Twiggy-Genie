@@ -2,7 +2,7 @@
 
 Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
-The finished project has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. **Built so far: accounts, food profiles, the dataset import and the test token endpoint.**
+The finished project has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. **Built so far: accounts, food profiles, search, menus, carts, orders and the delivery simulator. The MCP server and Genie come next.**
 
 ## Run it locally
 
@@ -41,6 +41,15 @@ Every call creates a new user with that profile and returns `{"token": "...", "e
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start or end a session |
 | `GET /api/profile`, `PUT /api/profile` | Read or save diet, allergens, city, address and budget |
 | `POST /api/eval/token` | Create a test user and token |
+| `GET /api/restaurants` | Search open restaurants in your city |
+| `GET /api/restaurants/:id/menu` | Full menu, with a reason on each dish that is not for you |
+| `GET`, `POST`, `PATCH`, `DELETE /api/cart` | View, add a dish, change a quantity, empty |
+| `POST /api/orders/preview` | Check the cart and get a `confirmation_id` |
+| `POST /api/orders` | Place the order with that `confirmation_id` |
+| `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one |
+| `POST /api/orders/:id/cancel` | Cancel before cooking starts |
+
+Search filters: `query`, `cuisine`, `diet`, `exclude_allergens` (comma-separated), `max_price` (per dish), `min_rating` (restaurant), `max_eta_minutes`, `min_spice`, `max_spice`, `sort` (`rating`, `price` or `eta`) and `limit`. A misspelled filter is an error.
 
 Errors look like `{"error": {"code": "...", "message": "..."}}`.
 
@@ -51,13 +60,19 @@ Errors look like `{"error": {"code": "...", "message": "..."}}`.
 - **No profile means no profile.** We never assume a diet. A new user has none until they save one.
 - **Allergens we have no dish data for are never dropped.** The profile form rejects them. The test endpoint keeps them on the profile and returns a warning.
 - **The import checks every row.** An unknown allergen, diet type or city stops it, and nothing is saved.
-- **Restaurant descriptions are untrusted.** Some contain prompt injections, so they are stored as plain data.
+- **Restaurant descriptions are never sent out.** Some contain prompt injections, and none add useful facts, so search and menus leave them out.
+- **One function decides if you can eat a dish** (`src/domain/dish-rules.ts`). Search, menus, the cart, preview and placing all use it, so no prompt can get around it.
+- **An order needs a confirmation id from a preview.** The id is tied to one user and that exact cart, prices and address. It expires after 10 minutes and works once. Everything is checked again when the order is placed.
+- **Delivery time** is the slowest dish's prep time plus a straight-line ride at 25 km/h. There are no delivery fees or taxes, so the total is the sum of the dishes.
+- **Order status is worked out from the clock**, not saved by a background job, so an order can never get stuck. Time runs 5 times faster than real life (`ORDER_SPEED`), so a 30 minute delivery takes 6.
+- **`is_open` decides if a restaurant takes orders**, as the dataset README says. `open_hours` is only shown.
+- **A cart holds one restaurant**, and only restaurants in your city deliver to you.
 - **Without an exact location, we use the city centre** as the delivery point.
 
 ## Code map
 
 - `src/domain`: food, city and profile rules, with no database or web code
 - `src/db`: tables, connection and dataset import
-- `src/server`: accounts, tokens and profiles
+- `src/server`: accounts, tokens, search, carts and orders
 - `src/app`: pages and API routes
 - `data`: the contest dataset, unchanged

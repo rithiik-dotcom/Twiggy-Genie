@@ -3,7 +3,7 @@ import path from "node:path";
 import { getTableColumns, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { z } from "zod";
-import { ALLERGENS, VEG_TYPES } from "../domain/food";
+import { ALLERGENS, CUISINES, VEG_TYPES } from "../domain/food";
 import { CITIES } from "../domain/geo";
 import type { Db } from "./client";
 import { dishes, restaurants } from "./schema";
@@ -13,7 +13,7 @@ const restaurantRow = z
     id: z.string().regex(/^R\d{3}$/),
     name: z.string().min(1),
     city: z.enum(CITIES),
-    cuisine: z.string().min(1),
+    cuisine: z.enum(CUISINES),
     description: z.string(),
     lat: z.number(),
     lng: z.number(),

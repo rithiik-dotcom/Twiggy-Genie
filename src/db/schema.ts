@@ -7,6 +7,7 @@ import {
   integer,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -123,4 +124,84 @@ export const dishes = pgTable(
     check("dishes_price_positive", sql`${t.price} > 0`),
     check("dishes_spice_range", sql`${t.spiceLevel} between 0 and 5`),
   ],
+);
+
+/** A user has one cart, and all its dishes come from one restaurant. */
+export const cartItems = pgTable(
+  "cart_items",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer("quantity").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.dishId] }),
+    check("cart_items_quantity_positive", sql`${t.quantity} > 0`),
+  ],
+);
+
+/** Proof that a user was shown one exact cart. Works once, then never again. */
+export const confirmations = pgTable(
+  "confirmations",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    cartHash: text("cart_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("confirmations_user_idx").on(t.userId)],
+);
+
+/** Status is not stored: it is worked out from these times when asked. */
+export const orders = pgTable(
+  "orders",
+  {
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    /** Unique, so one confirmation can never create two orders. */
+    confirmationId: text("confirmation_id")
+      .notNull()
+      .unique()
+      .references(() => confirmations.id),
+    address: text("address").notNull(),
+    total: integer("total").notNull(),
+    prepMinutes: integer("prep_minutes").notNull(),
+    etaMinutes: integer("eta_minutes").notNull(),
+    /** Simulated minutes that pass in one real minute. */
+    speed: doublePrecision("speed").notNull(),
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (t) => [index("orders_user_idx").on(t.userId, t.placedAt)],
+);
+
+/** Name and price are copied, so later menu changes do not alter old orders. */
+export const orderItems = pgTable(
+  "order_items",
+  {
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    name: text("name").notNull(),
+    price: integer("price").notNull(),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.orderId, t.dishId] })],
 );

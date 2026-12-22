@@ -20,10 +20,12 @@ export async function readJson(request: NextRequest): Promise<unknown> {
 }
 
 /** Gives every API route the same error shape and hides internal errors. */
-export function route(handler: (request: NextRequest) => Promise<NextResponse>) {
-  return async (request: NextRequest): Promise<NextResponse> => {
+export function route<Args extends unknown[]>(
+  handler: (request: NextRequest, ...args: Args) => Promise<NextResponse>,
+) {
+  return async (request: NextRequest, ...args: Args): Promise<NextResponse> => {
     try {
-      return await handler(request);
+      return await handler(request, ...args);
     } catch (error) {
       if (error instanceof HttpError) {
         return NextResponse.json(

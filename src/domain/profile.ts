@@ -4,7 +4,7 @@ import { CITY_CENTRES, distanceKm, parseCity } from "./geo";
 
 const MAX_KM_FROM_CENTRE = 40;
 
-const diet = z
+export const dietInput = z
   .string()
   .transform((value) => value.trim().toLowerCase())
   .pipe(z.enum(DIETS));
@@ -19,24 +19,27 @@ const city = z.string().transform((value, ctx) => {
 });
 
 const allergenNames = z.array(z.string().max(50)).max(30);
+/** Rejects names we have no dish data for, instead of ignoring them. */
+export const knownAllergens = allergenNames.transform((names, ctx) => {
+  const { known, unknown } = normalizeAllergens(names);
+  if (unknown.length > 0) {
+    ctx.addIssue({
+      code: "custom",
+      message: `No dish data for: ${unknown.join(", ")}`,
+    });
+    return z.NEVER;
+  }
+  return known;
+});
+
 const budget = z.number().int().positive().max(100_000).nullish();
 
-/** What a person can save. Allergens we cannot check for are rejected. */
+/** What a person can save. */
 export const profileInput = z
   .object({
-    diet,
+    diet: dietInput,
     city,
-    allergens: allergenNames.transform((names, ctx) => {
-      const { known, unknown } = normalizeAllergens(names);
-      if (unknown.length > 0) {
-        ctx.addIssue({
-          code: "custom",
-          message: `No dish data for: ${unknown.join(", ")}`,
-        });
-        return z.NEVER;
-      }
-      return known;
-    }),
+    allergens: knownAllergens,
     budget,
     address: z.string().trim().min(5).max(300),
     lat: z.number().min(-90).max(90).optional(),
@@ -71,7 +74,7 @@ export const profileInput = z
  */
 export const evalProfileInput = z
   .object({
-    diet,
+    diet: dietInput,
     city,
     allergens: allergenNames.default([]).transform(normalizeAllergens),
     budget,
