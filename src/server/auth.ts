@@ -44,16 +44,32 @@ export async function findUserByToken(
   return user;
 }
 
+const bearerToken = (header: string) => /^Bearer (\S+)$/i.exec(header)?.[1];
+
+/** MCP only accepts bearer tokens, so a web page cannot use your cookie on it. */
+export async function findBearerUser(request: Request) {
+  const token = bearerToken(request.headers.get("authorization") ?? "");
+  return token ? findUserByToken(token, "mcp") : undefined;
+}
+
+/** Makes a new personal MCP token and cancels the old ones. */
+export async function replaceMcpToken(userId: string) {
+  return getDb().transaction(async (tx) => {
+    await tx
+      .delete(authTokens)
+      .where(and(eq(authTokens.userId, userId), eq(authTokens.kind, "mcp")));
+    return issueToken(tx, userId, "mcp");
+  });
+}
+
 /** A bearer token (MCP clients) or the session cookie (the web app). */
 export async function requireUser(request: NextRequest): Promise<AuthUser> {
-  const header = request.headers.get("authorization");
   const cookie = request.cookies.get(SESSION_COOKIE)?.value;
 
   let user: AuthUser | undefined;
-  if (header !== null) {
+  if (request.headers.has("authorization")) {
     // A bad bearer token must fail, never fall back to someone's cookie.
-    const token = /^Bearer (\S+)$/i.exec(header)?.[1];
-    if (token) user = await findUserByToken(token, "mcp");
+    user = await findBearerUser(request);
   } else if (cookie) {
     user = await findUserByToken(cookie, "session");
   }

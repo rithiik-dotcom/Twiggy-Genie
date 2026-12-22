@@ -6,6 +6,8 @@ export class HttpError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Extra facts the caller needs to recover, such as a new id. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
   }
@@ -29,7 +31,13 @@ export function route<Args extends unknown[]>(
     } catch (error) {
       if (error instanceof HttpError) {
         return NextResponse.json(
-          { error: { code: error.code, message: error.message } },
+          {
+            error: {
+              ...error.details,
+              code: error.code,
+              message: error.message,
+            },
+          },
           { status: error.status },
         );
       }

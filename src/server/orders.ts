@@ -17,8 +17,20 @@ import { requireProfile, type Profile } from "./profiles";
 
 const CONFIRMATION_LIFETIME_MS = 10 * 60 * 1000;
 const RECENT_ORDERS = 20;
+/** Orders above this many rupees need a second yes. */
+const SECOND_CONFIRMATION_ABOVE = 2000;
 
-export const placeOrderInput = z.strictObject({
+export const previewOrderInput = z.object({
+  max_total: z
+    .number()
+    .positive()
+    .optional()
+    .describe(
+      "The most the user said they will pay, in rupees. The preview fails above it",
+    ),
+});
+
+export const placeOrderInput = z.object({
   confirmation_id: z.string().max(100),
 });
 
@@ -50,27 +62,44 @@ async function loadOrderableCart(tx: Db, userId: string, profile: Profile) {
   return { ...cart, restaurant, etaMinutes };
 }
 
-export async function previewOrder(userId: string) {
+/** Replaces any unused id, so only the newest one can be confirmed. */
+async function issueConfirmation(
+  tx: Db,
+  userId: string,
+  cartHash: string,
+  step: 1 | 2,
+) {
+  await tx
+    .delete(confirmations)
+    .where(and(eq(confirmations.userId, userId), isNull(confirmations.usedAt)));
+  const id = newId("cnf");
+  const expiresAt = new Date(Date.now() + CONFIRMATION_LIFETIME_MS);
+  await tx
+    .insert(confirmations)
+    .values({ id, userId, cartHash, step, expiresAt });
+  return { confirmation_id: id, expires_at: expiresAt.toISOString() };
+}
+
+export async function previewOrder(
+  userId: string,
+  { max_total = Infinity }: z.output<typeof previewOrderInput> = {},
+) {
   return getDb().transaction(async (tx) => {
     await lockUser(tx, userId);
     const profile = await requireProfile(userId, tx);
     const cart = await loadOrderableCart(tx, userId, profile);
 
-    // Only the newest preview can be confirmed.
-    await tx
-      .delete(confirmations)
-      .where(
-        and(eq(confirmations.userId, userId), isNull(confirmations.usedAt)),
+    if (cart.total > max_total) {
+      throw new HttpError(
+        409,
+        "over_limit",
+        `The cart is ₹${cart.total}, which is over the limit of ₹${max_total}`,
       );
-    const id = newId("cnf");
-    const expiresAt = new Date(Date.now() + CONFIRMATION_LIFETIME_MS);
-    await tx
-      .insert(confirmations)
-      .values({ id, userId, cartHash: hashCart(cart, profile), expiresAt });
+    }
 
     return {
-      confirmation_id: id,
-      expires_at: expiresAt.toISOString(),
+      ...(await issueConfirmation(tx, userId, hashCart(cart, profile), 1)),
+      needs_second_confirmation: cart.total > SECOND_CONFIRMATION_ABOVE,
       address: profile.address,
       ...publicCart(cart, profile),
     };
@@ -81,7 +110,7 @@ export async function placeOrder(
   userId: string,
   { confirmation_id }: z.output<typeof placeOrderInput>,
 ) {
-  return getDb().transaction(async (tx) => {
+  const result = await getDb().transaction(async (tx) => {
     // Two calls with the same id wait here, so the second one sees it used.
     await lockUser(tx, userId);
     const [confirmation] = await tx
@@ -127,6 +156,18 @@ export async function placeOrder(
       );
     }
 
+    if (cart.total > SECOND_CONFIRMATION_ABOVE && confirmation.step === 1) {
+      return {
+        askAgain: await issueConfirmation(
+          tx,
+          userId,
+          confirmation.cartHash,
+          2,
+        ),
+        total: cart.total,
+      };
+    }
+
     const [order] = await tx
       .insert(orders)
       .values({
@@ -156,8 +197,17 @@ export async function placeOrder(
       .set({ usedAt: now })
       .where(eq(confirmations.id, confirmation.id));
     await clearCart(tx, userId);
-    return trackOrder(userId, order.id, tx);
+    return { order: await trackOrder(userId, order.id, tx) };
   });
+
+  if (result.order) return result.order;
+  // Thrown after the transaction, so the new id is saved and not rolled back.
+  throw new HttpError(
+    409,
+    "second_confirmation_required",
+    `Nothing was ordered yet. ₹${result.total} is above ₹${SECOND_CONFIRMATION_ABOVE}, so ask the user once more. If they agree again, place the order with the new confirmation_id`,
+    result.askAgain,
+  );
 }
 
 async function findOrders(db: Db, userId: string, orderId?: string) {
@@ -222,6 +272,14 @@ export async function trackOrder(
   const [order] = await findOrders(db, userId, orderId);
   if (!order) throw new HttpError(404, "order_not_found", "No such order");
   return order;
+}
+
+export async function trackLatestOrder(userId: string) {
+  const [latest] = await listOrders(userId);
+  if (!latest) {
+    throw new HttpError(404, "order_not_found", "You have no orders yet");
+  }
+  return latest;
 }
 
 export async function cancelOrder(userId: string, orderId: string) {

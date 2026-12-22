@@ -10,7 +10,7 @@ import { requireProfile, type Profile } from "./profiles";
 
 const MAX_QUANTITY = 50;
 
-export const addToCartInput = z.strictObject({
+export const addToCartInput = z.object({
   dish_id: z.string().max(20),
   quantity: z.number().int().min(1).max(MAX_QUANTITY).default(1),
   replace_cart: z
@@ -109,10 +109,19 @@ export function publicCart(cart: LoadedCart, profile: Profile) {
     })),
     total: cart.total,
     eta_minutes: cart.etaMinutes,
-    warnings: unknown.map(
-      (allergen) =>
-        `Twiggy has no data about ${allergen}, so it cannot check these dishes for it`,
-    ),
+    budget: profile.budget,
+    /** Things the user must be told before they agree to this cart. */
+    warnings: [
+      ...(profile.budget !== null && cart.total > profile.budget
+        ? [
+            `This is ₹${cart.total - profile.budget} over the usual budget of ₹${profile.budget}`,
+          ]
+        : []),
+      ...unknown.map(
+        (allergen) =>
+          `Twiggy has no data about ${allergen}, so it cannot check these dishes for it`,
+      ),
+    ],
   };
 }
 

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { LogoutButton } from "@/components/logout-button";
+import { McpToken } from "@/components/mcp-token";
 import { ProfileForm } from "@/components/profile-form";
 import { getPageUser } from "@/server/page-user";
 import { getProfile } from "@/server/profiles";
@@ -17,6 +18,7 @@ export default async function ProfilePage() {
         Your diet, allergies and address for every order.
       </p>
       <ProfileForm profile={await getProfile(user.id)} />
+      <McpToken />
     </>
   );
 }

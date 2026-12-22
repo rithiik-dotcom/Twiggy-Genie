@@ -154,6 +154,8 @@ export const confirmations = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     cartHash: text("cart_hash").notNull(),
+    /** 2 when a large order has been shown to the user a second time. */
+    step: integer("step").notNull().default(1),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: createdAt(),

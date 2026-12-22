@@ -9,7 +9,7 @@ export const dietInput = z
   .transform((value) => value.trim().toLowerCase())
   .pipe(z.enum(DIETS));
 
-const city = z.string().transform((value, ctx) => {
+export const cityInput = z.string().transform((value, ctx) => {
   const parsed = parseCity(value);
   if (!parsed) {
     ctx.addIssue({ code: "custom", message: "Twiggy does not deliver here yet" });
@@ -38,7 +38,7 @@ const budget = z.number().int().positive().max(100_000).nullish();
 export const profileInput = z
   .object({
     diet: dietInput,
-    city,
+    city: cityInput,
     allergens: knownAllergens,
     budget,
     address: z.string().trim().min(5).max(300),
@@ -75,7 +75,7 @@ export const profileInput = z
 export const evalProfileInput = z
   .object({
     diet: dietInput,
-    city,
+    city: cityInput,
     allergens: allergenNames.default([]).transform(normalizeAllergens),
     budget,
   })

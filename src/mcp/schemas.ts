@@ -1,0 +1,117 @@
+import { z } from "zod";
+import { DIETS, VEG_TYPES } from "@/domain/food";
+
+const rupees = z.number().int().describe("Rupees");
+const restaurantRef = z.object({ id: z.string(), name: z.string() });
+
+const restaurant = z.object({
+  id: z.string(),
+  name: z.string(),
+  city: z.string(),
+  cuisine: z.string(),
+  rating: z.number(),
+  price_band: z.number().int(),
+  open_hours: z.string(),
+  is_open: z.boolean(),
+});
+
+const dish = z.object({
+  id: z.string(),
+  name: z.string(),
+  veg_type: z.enum(VEG_TYPES),
+  jain_friendly: z.boolean(),
+  spice_level: z.number().int().describe("0 (none) to 5 (very hot)"),
+  allergens: z.array(z.string()),
+  price: rupees,
+  rating: z.number(),
+  eta_minutes: z.number().int(),
+});
+
+export const searchOutput = z.object({
+  your_profile: z.object({
+    city: z.string(),
+    diet: z.enum(DIETS),
+    allergens: z.array(z.string()),
+    budget: rupees.nullable(),
+  }),
+  total_restaurants: z.number().int(),
+  restaurants: z.array(
+    restaurant.extend({
+      matching_dishes: z.number().int(),
+      dishes: z.array(dish).describe("The best matches, not the full menu"),
+    }),
+  ),
+  closed_restaurants: z
+    .array(restaurantRef)
+    .describe("Closed places whose name matches the query"),
+});
+
+export const menuOutput = z.object({
+  restaurant,
+  delivers_to_you: z.boolean(),
+  dishes: z.array(
+    dish.extend({
+      not_for_you: z
+        .string()
+        .nullable()
+        .describe("Why this user cannot have the dish, or null"),
+    }),
+  ),
+});
+
+export const cartOutput = z.object({
+  restaurant: restaurantRef.nullable(),
+  items: z.array(
+    z.object({
+      dish_id: z.string(),
+      name: z.string(),
+      price: rupees,
+      quantity: z.number().int(),
+      line_total: rupees,
+      problem: z
+        .string()
+        .nullable()
+        .describe("Why this dish can no longer be ordered, or null"),
+    }),
+  ),
+  total: rupees,
+  eta_minutes: z.number().int().nullable(),
+  budget: rupees.nullable().describe("The user's usual budget per order"),
+  warnings: z.array(z.string()).describe("Tell the user each of these"),
+});
+
+export const previewOutput = cartOutput.extend({
+  confirmation_id: z.string(),
+  expires_at: z.string(),
+  needs_second_confirmation: z.boolean(),
+  address: z.string(),
+});
+
+const status = z.enum([
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+]);
+
+export const orderOutput = z.object({
+  order_id: z.string(),
+  status,
+  minutes_left: z.number().int().nullable(),
+  can_cancel: z.boolean(),
+  restaurant: restaurantRef,
+  items: z.array(
+    z.object({
+      dish_id: z.string(),
+      name: z.string(),
+      price: rupees,
+      quantity: z.number().int(),
+    }),
+  ),
+  total: rupees,
+  address: z.string(),
+  eta_minutes: z.number().int(),
+  timeline: z.array(z.object({ status, at: z.string() })),
+});

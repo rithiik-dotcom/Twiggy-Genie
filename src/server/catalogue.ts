@@ -4,8 +4,8 @@ import { getDb } from "@/db/client";
 import { dishes, restaurants } from "@/db/schema";
 import { etaMinutes } from "@/domain/delivery";
 import { dishProblem, type FoodRules } from "@/domain/dish-rules";
-import { CUISINES } from "@/domain/food";
-import { dietInput, knownAllergens } from "@/domain/profile";
+import { ALLERGENS, CUISINES, DIETS } from "@/domain/food";
+import { cityInput, dietInput, knownAllergens } from "@/domain/profile";
 import { HttpError } from "./http";
 import { requireProfile, type Profile } from "./profiles";
 
@@ -16,6 +16,9 @@ const DISHES_PER_RESTAURANT = 5;
 
 // Strict, so a misspelled filter is an error and never silently ignored.
 export const searchInput = z.strictObject({
+  city: cityInput
+    .optional()
+    .describe("Not needed: search always uses the city on the profile"),
   query: z
     .string()
     .max(100)
@@ -29,10 +32,10 @@ export const searchInput = z.strictObject({
     .describe(`One of: ${CUISINES.join(", ")}`),
   diet: dietInput
     .optional()
-    .describe("Extra diet limit for this search, on top of the profile"),
+    .describe(`One of: ${DIETS.join(", ")}. Applied on top of the profile`),
   exclude_allergens: knownAllergens
     .optional()
-    .describe("Extra allergens to avoid, on top of the profile"),
+    .describe(`From: ${ALLERGENS.join(", ")}. Applied on top of the profile`),
   max_price: z.number().positive().optional().describe("Rupees per dish"),
   min_rating: z.number().min(0).max(5).optional().describe("Restaurant rating"),
   max_eta_minutes: z.number().positive().optional(),
@@ -96,6 +99,13 @@ export async function searchRestaurants(
   filters: z.output<typeof searchInput>,
 ) {
   const profile = await requireProfile(userId);
+  if (filters.city && filters.city !== profile.city) {
+    throw new HttpError(
+      409,
+      "out_of_area",
+      `Your address is in ${profile.city}, so restaurants in ${filters.city} cannot deliver to you`,
+    );
+  }
   const { query = "", cuisine, diet, exclude_allergens = [] } = filters;
   const rows = await getDb()
     .select({ dish: dishes, restaurant: restaurants })
@@ -141,7 +151,13 @@ export async function searchRestaurants(
   );
 
   return {
-    city: profile.city,
+    /** What was applied to every result, so the agent can explain it. */
+    your_profile: {
+      city: profile.city,
+      diet: profile.diet,
+      allergens: profile.allergens,
+      budget: profile.budget,
+    },
     total_restaurants: groups.length,
     restaurants: groups.slice(0, filters.limit).map((group) => ({
       ...publicRestaurant(group.restaurant),

@@ -7,6 +7,8 @@ export default defineConfig({
   },
   test: {
     setupFiles: ["./tests/setup.ts"],
+    // Password hashing is slow on purpose, so allow for busy machines.
+    testTimeout: 20_000,
     hookTimeout: 30_000,
   },
 });

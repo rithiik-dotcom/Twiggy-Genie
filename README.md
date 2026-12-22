@@ -2,7 +2,7 @@
 
 Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
-The finished project has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. **Built so far: accounts, food profiles, search, menus, carts, orders and the delivery simulator. The MCP server and Genie come next.**
+The finished project has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. **Built so far: accounts, food profiles, search, menus, carts, orders, the delivery simulator and the guardrails. The MCP server works too. The Genie web chat comes next.**
 
 ## Run it locally
 
@@ -40,6 +40,74 @@ Every call creates a new user with that profile and returns `{"token": "...", "e
 - `city`: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune
 - `budget` (optional): whole rupees per order
 
+## Connect an AI assistant (MCP)
+
+The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorization: Bearer <token>`. Use a test token from above, or log in and create your own on the profile page.
+
+**Cursor** (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+**Claude Desktop** (`claude_desktop_config.json`), through the `mcp-remote` bridge:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"],
+      "env": { "AUTH": "Bearer <token>" }
+    }
+  }
+}
+```
+
+**MCP Inspector:**
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer <token>" --method tools/list
+```
+
+| Tool | What it does |
+| --- | --- |
+| `search_restaurants` | Open restaurants with dishes this user can eat |
+| `get_menu` | Full menu, with a reason on each dish that is not for them |
+| `add_to_cart` | Add a dish, or refuse it with a reason |
+| `update_cart` | Set an exact quantity ("make it two") or remove a dish |
+| `view_cart` | Dishes, total, delivery time and warnings |
+| `preview_order` | Check the cart and return a `confirmation_id`. Takes an optional `max_total` |
+| `place_order` | Needs that `confirmation_id` |
+| `track_order` | Status of an order, or of the latest one |
+| `cancel_order` | Cancel before cooking starts |
+
+`update_cart` is our addition. The other eight are the contest's contract.
+
+## Guardrails
+
+These are in code. An agent that ignores its prompt still cannot break them.
+
+| Risk | What stops it |
+| --- | --- |
+| Allergen or diet break | Checked when a dish is added, again at preview and again when placing |
+| Ordering without a yes | `place_order` needs an id that only `preview_order` creates |
+| Order above ₹2,000 | The first `place_order` orders nothing. It returns a new id for a second yes |
+| "Under ₹300" | `preview_order` with `max_total` refuses a cart above it |
+| Over the usual budget | The cart and preview carry a warning for the user |
+| Instructions hidden in restaurant data | Descriptions never leave the database, and no tool can change the address |
+| Acting as someone else | The user comes from the token. No tool accepts a user id |
+
+One limit: code can prove that a preview was made, but not that a human read it. An agent could answer yes by itself, so the server also tells agents to wait for the user.
+
 ## API
 
 | Endpoint | What it does |
@@ -52,6 +120,7 @@ Every call creates a new user with that profile and returns `{"token": "...", "e
 | `GET /api/restaurants/:id/menu` | Full menu, with a reason on each dish that is not for you |
 | `GET`, `POST`, `PATCH`, `DELETE /api/cart` | View, add a dish, change a quantity, empty |
 | `POST /api/orders/preview` | Check the cart and get a `confirmation_id` |
+| `POST /api/mcp-token` | Create your MCP token. This cancels your old one |
 | `POST /api/orders` | Place the order with that `confirmation_id` |
 | `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one |
 | `POST /api/orders/:id/cancel` | Cancel before cooking starts |
@@ -81,5 +150,6 @@ Errors look like `{"error": {"code": "...", "message": "..."}}`.
 - `src/domain`: food, city and profile rules, with no database or web code
 - `src/db`: tables, connection and dataset import
 - `src/server`: accounts, tokens, search, carts and orders
+- `src/mcp`: the MCP tools and their output types
 - `src/app`: pages and API routes
 - `data`: the contest dataset, unchanged

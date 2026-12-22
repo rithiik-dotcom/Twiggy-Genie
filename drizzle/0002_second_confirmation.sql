@@ -1,0 +1,1 @@
+ALTER TABLE "confirmations" ADD COLUMN "step" integer DEFAULT 1 NOT NULL;
