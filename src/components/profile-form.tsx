@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { ALLERGENS, type Diet } from "@/domain/food";
 import { CITIES, type Point } from "@/domain/geo";
@@ -19,6 +20,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
     null,
   );
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(profile !== null);
 
   function locate() {
     navigator.geolocation.getCurrentPosition(
@@ -44,6 +46,7 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
       ...(point && { lat: point.lat, lng: point.lng }),
     });
     setBusy(false);
+    if (!problem) setSaved(true);
     setStatus({ ok: !problem, text: problem ?? "Profile saved" });
   }
 
@@ -114,6 +117,11 @@ export function ProfileForm({ profile }: { profile: Profile | null }) {
         </p>
       )}
       <button className="button w-full" disabled={busy}>Save profile</button>
+      {saved && (
+        <Link href="/chat" className="button-secondary block text-center">
+          Order with Genie
+        </Link>
+      )}
     </form>
   );
 }

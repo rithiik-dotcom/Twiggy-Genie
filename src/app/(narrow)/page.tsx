@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getPageUser } from "@/server/page-user";
 
 export default async function Home() {
-  if (await getPageUser()) redirect("/profile");
+  if (await getPageUser()) redirect("/chat");
   return (
     <>
       <h1 className="text-3xl font-semibold tracking-tight">

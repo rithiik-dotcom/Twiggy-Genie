@@ -12,10 +12,15 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
-    "vercel-build": "npm run db:migrate && npm run db:seed && next build"
+    "vercel-build": "npm run db:migrate && npm run db:seed && next build",
+    "evals": "tsx evals/run.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.148",
+    "@ai-sdk/mcp": "^2.0.121",
+    "@ai-sdk/react": "^4.0.214",
     "@modelcontextprotocol/sdk": "^1.32.3",
+    "ai": "^7.1.18",
     "drizzle-orm": "^0.45.4",
     "next": "16.5.3",
     "pg": "^8.23.1",
@@ -24,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@ai-sdk/provider": "^4.0.43",
     "@electric-sql/pglite": "^0.6.4",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",

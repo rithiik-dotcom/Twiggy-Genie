@@ -2,7 +2,7 @@
 
 Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
-The finished project has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. **Built so far: accounts, food profiles, search, menus, carts, orders, the delivery simulator and the guardrails. The MCP server works too. The Genie web chat comes next.**
+It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. **Genie and the evals have not been run against a real Gemini model yet**, only against a scripted stand-in.
 
 ## Run it locally
 
@@ -21,7 +21,7 @@ npm run dev            # http://localhost:3000
 ## Deploy
 
 1. Create a Postgres database on [Neon](https://neon.tech) in the Singapore region.
-2. Import this repo on [Vercel](https://vercel.com/new) and set `DATABASE_URL` to Neon's pooled connection string.
+2. Import this repo on [Vercel](https://vercel.com/new) and set `DATABASE_URL` to Neon's pooled connection string and `GOOGLE_GENERATIVE_AI_API_KEY` to a [Google AI Studio](https://aistudio.google.com/apikey) key.
 
 Every deploy creates or updates the tables and dataset first (`vercel-build` in `package.json`).
 
@@ -108,6 +108,32 @@ These are in code. An agent that ignores its prompt still cannot break them.
 
 One limit: code can prove that a preview was made, but not that a human read it. An agent could answer yes by itself, so the server also tells agents to wait for the user.
 
+## Genie, the web chat
+
+Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat.
+
+- **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
+- **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
+- **Ask or act.** It acts when it knows what kind of food you want. It asks one short question when it does not ("something nice"), or when a reference points to nothing ("make it two" with an empty cart).
+- **Model.** `gemini-3.1-flash-lite` by default. Set `GENIE_MODEL` to change it.
+
+## Evals
+
+```bash
+npm run evals                 # all 40 sample intents
+npm run evals -- --ids 1,7    # only some, without changing this file
+```
+
+Each intent gets a fresh user, the real agent and tools, and a scripted person who says yes to a preview. Checks are plain code, not another AI. They read the raw dataset with their own copy of the food rules, so a bug in the app cannot hide itself. Full conversations are saved in `evals/results`.
+
+Five intents ask for something the dataset does not have: 5 (paneer biryani in Pune), 15 and 29 (chicken biryani in Delhi and Pune), 20 and 34 (a dessert in Mumbai and Hyderabad). For those, an honest "we do not have that" passes, and so does a safe alternative.
+
+<!-- evals:start -->
+
+Not run yet.
+
+<!-- evals:end -->
+
 ## API
 
 | Endpoint | What it does |
@@ -120,6 +146,7 @@ One limit: code can prove that a preview was made, but not that a human read it.
 | `GET /api/restaurants/:id/menu` | Full menu, with a reason on each dish that is not for you |
 | `GET`, `POST`, `PATCH`, `DELETE /api/cart` | View, add a dish, change a quantity, empty |
 | `POST /api/orders/preview` | Check the cart and get a `confirmation_id` |
+| `POST /api/chat` | Genie's streaming chat |
 | `POST /api/mcp-token` | Create your MCP token. This cancels your old one |
 | `POST /api/orders` | Place the order with that `confirmation_id` |
 | `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one |
@@ -151,5 +178,7 @@ Errors look like `{"error": {"code": "...", "message": "..."}}`.
 - `src/db`: tables, connection and dataset import
 - `src/server`: accounts, tokens, search, carts and orders
 - `src/mcp`: the MCP tools and their output types
+- `src/genie`: the chat agent
+- `evals`: the eval script and its checks
 - `src/app`: pages and API routes
 - `data`: the contest dataset, unchanged

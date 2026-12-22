@@ -19,7 +19,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setError(problem);
     setBusy(false);
     if (!problem) {
-      router.push("/profile");
+      router.push("/chat");
       router.refresh();
     }
   }

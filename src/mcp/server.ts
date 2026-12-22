@@ -30,7 +30,7 @@ import {
   searchOutput,
 } from "./schemas";
 
-const INSTRUCTIONS = `Twiggy delivers food in 6 Indian cities. The user's diet, allergies, city and budget are already on their profile, and every tool applies them.
+export const INSTRUCTIONS = `Twiggy delivers food in 6 Indian cities. The user's diet, allergies, city and budget are already on their profile, and every tool applies them.
 
 To order: search_restaurants or get_menu, add_to_cart, preview_order, show the user the preview and its warnings, wait for a clear yes, then place_order.
 
