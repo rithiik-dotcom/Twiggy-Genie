@@ -18,6 +18,13 @@ npm run dev            # http://localhost:3000
 
 `npm test` needs no database: it runs Postgres in-process with PGlite.
 
+## Deploy
+
+1. Create a Postgres database on [Neon](https://neon.tech) in the Singapore region.
+2. Import this repo on [Vercel](https://vercel.com/new) and set `DATABASE_URL` to Neon's pooled connection string.
+
+Every deploy creates or updates the tables and dataset first (`vercel-build` in `package.json`).
+
 ## Get a test token
 
 ```bash
