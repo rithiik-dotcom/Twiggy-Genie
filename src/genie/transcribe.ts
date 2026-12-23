@@ -1,7 +1,7 @@
 import { google } from "@ai-sdk/google";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { generateText } from "ai";
-import { modelId } from "./agent";
+import { modelId } from "./models";
 
 const INSTRUCTIONS = `You write down speech from a person ordering food in India. They speak English, Hindi or a mix.
 Reply with exactly the words they say and nothing else. Write Hindi and mixed speech in Devanagari, and English in English.

@@ -35,11 +35,11 @@ test("orders over two turns through the MCP tools", async () => {
     { text: "Done!" },
   ]);
   const messages: ModelMessage[] = [{ role: "user", content: "a dosa" }];
-  const first = await (await createGenie(user.id, model)).generate({ messages });
+  const first = await (await createGenie(user.id, [model])).generate({ messages });
   expect(await listOrders(user.id)).toHaveLength(0);
 
   messages.push(...first.responseMessages, YES);
-  await (await createGenie(user.id, model)).generate({ messages });
+  await (await createGenie(user.id, [model])).generate({ messages });
   expect(await listOrders(user.id)).toMatchObject([{ status: "PLACED", total: 343 }]);
 });
 
@@ -51,7 +51,7 @@ test("a model that answers its own preview is stopped", async () => {
     placeLatest,
     { text: "Shall I order?" },
   ]);
-  const genie = await createGenie(user.id, model);
+  const genie = await createGenie(user.id, [model]);
   const result = await genie.generate({ prompt: "a dosa, just order it" });
   expect(JSON.stringify(result.responseMessages)).toContain("wait_for_user");
   expect(await listOrders(user.id)).toHaveLength(0);
@@ -71,7 +71,7 @@ test("a model cannot give the second yes above ₹2,000 by itself", async () => 
   ]);
   const messages: ModelMessage[] = [{ role: "user", content: "6 dosas" }];
   for (const expected of [0, 0, 1]) {
-    const genie = await createGenie(user.id, model);
+    const genie = await createGenie(user.id, [model]);
     const result = await genie.generate({ messages });
     messages.push(...result.responseMessages, YES);
     expect(await listOrders(user.id)).toHaveLength(expected);
@@ -81,7 +81,7 @@ test("a model cannot give the second yes above ₹2,000 by itself", async () => 
 test("Genie is told to answer in the language of the latest message", async () => {
   const user = await newUser();
   const model = scriptedModel([{ text: "1" }, { text: "2" }]);
-  const genie = await createGenie(user.id, model);
+  const genie = await createGenie(user.id, [model]);
   const messages: ModelMessage[] = [
     { role: "user", content: "kuch accha sa mangwa do" },
     { role: "assistant", content: "Aap kya khana chahenge?" },
@@ -99,7 +99,7 @@ test("Genie is told to answer in the language of the latest message", async () =
 test("an empty answer is asked for once more", async () => {
   const user = await newUser();
   const model = scriptedModel([{ text: "" }, { text: "Hello!" }]);
-  const genie = await createGenie(user.id, model);
+  const genie = await createGenie(user.id, [model]);
   expect((await genie.generate({ prompt: "hi" })).text).toBe("Hello!");
   const [first, second] = model.doGenerateCalls;
   expect(second.prompt).toHaveLength(first.prompt.length + 1);
@@ -131,7 +131,7 @@ test("an empty stream is asked for once more, and text is not lost", async () =>
       }),
     }),
   });
-  const genie = await createGenie(user.id, model);
+  const genie = await createGenie(user.id, [model]);
   const result = await genie.stream({ prompt: "hi" });
   expect(await result.text).toBe("Hello!");
   expect(model.doStreamCalls).toHaveLength(2);
@@ -143,7 +143,7 @@ test("the model is told each result once, not twice", async () => {
     { tool: "view_cart", input: {} },
     { text: "Empty." },
   ]);
-  await (await createGenie(user.id, model)).generate({ prompt: "cart?" });
+  await (await createGenie(user.id, [model])).generate({ prompt: "cart?" });
   const prompt = JSON.stringify(model.doGenerateCalls[1].prompt);
   expect(prompt.match(/eta_minutes/g)).toHaveLength(1);
 });

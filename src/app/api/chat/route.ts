@@ -8,11 +8,13 @@ import type { NextResponse } from "next/server";
 import { z } from "zod";
 import { createGenie } from "@/genie/agent";
 import { describeModelError } from "@/genie/model-errors";
+import { availableModels } from "@/genie/models";
 import { requireUser } from "@/server/auth";
 import { HttpError, readJson, route } from "@/server/http";
 import { requireProfile } from "@/server/profiles";
 
-export const maxDuration = 60;
+/** Leaves time to try every backup model. */
+export const maxDuration = 120;
 
 /** Older messages are left out. The cart itself is saved on the server. */
 const KEEP_MESSAGES = 40;
@@ -25,7 +27,7 @@ const chatInput = z.object({
 export const POST = route(async (request) => {
   const user = await requireUser(request);
   await requireProfile(user.id);
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+  if (availableModels().length === 0) {
     throw new HttpError(503, "no_model", "Genie is not connected to a model yet");
   }
 

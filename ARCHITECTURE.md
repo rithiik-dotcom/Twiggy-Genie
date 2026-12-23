@@ -49,6 +49,17 @@ A wrong guess costs one more message, not an unwanted order.
 
 Genie is a tool loop with at most 12 steps for each message. It uses the same MCP server as outside assistants, connected in memory. So the evals of Genie also test the MCP tools.
 
+## Backup models
+
+A free model can reach its limit at any moment, so Genie has a line of them: Gemini, OpenRouter, Ollama (`src/genie/fallback.ts`). When one fails, stays silent for 15 seconds or answers with nothing, the next one gets the same request.
+
+- **A switch cannot repeat an action.** Tools run between model requests, not inside them. The next model gets a history with every finished call and its result.
+- **It only happens before anything was said.** Once part of an answer or a tool call is out, an error is shown instead of a second answer.
+- **The rules do not depend on the model.** The confirmation, diet and budget checks are in the tools. The language check is added to every request, whichever model gets it.
+- **A failed model rests**, for one minute or for ten after a daily limit, so the next messages do not wait for it.
+
+The evals test one model at a time, so a backup cannot hide a failure.
+
 ## Voice and Hindi
 
 Voice is a thin layer in the browser (`src/components/voice.ts`). It turns speech into a normal chat message and reads the reply aloud, so a spoken order passes through exactly the same checks as a typed one. A misheard request leads to a wrong preview, which the user hears before saying yes. An order placed by mistake can still be cancelled until the kitchen starts.
@@ -89,7 +100,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | One app instead of three services | One deploy, and one copy of the rules | The parts cannot scale separately |
 | MCP without sessions | Any serverless instance can answer any request | The server cannot push messages to a client |
 | Random tokens instead of JWTs | Any token can be cancelled at once | One database lookup per request |
-| `gemini-3.5-flash-lite` | Fast and about half a cent per conversation | Smaller models make more mistakes, so the rules are in code |
+| `gemini-3.5-flash-lite` first | Fast and about half a cent per conversation | Smaller models make more mistakes, so the rules are in code |
 | The cart panel asks for updates every 5 seconds | Simple and works on serverless | Status can be 5 seconds late |
 
 ## Testing
@@ -101,6 +112,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 
 ## Known limits
 
-- Genie depends on one model provider. When Gemini's daily limit is used up, the chat shows an error. The API and the MCP server keep working.
+- When every model fails, the chat shows an error. The API and the MCP server keep working, because they use no model.
+- Only Gemini can write down a voice recording, so that has no backup. Browsers with their own speech recognition do not need it.
 - Travel time is a straight line at 25 km/h, not a real route.
 - Payment, fees and taxes are not modelled.

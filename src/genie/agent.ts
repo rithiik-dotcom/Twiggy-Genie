@@ -1,4 +1,3 @@
-import { google } from "@ai-sdk/google";
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { createMCPClient } from "@ai-sdk/mcp";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -9,14 +8,12 @@ import {
   wrapLanguageModel,
 } from "ai";
 import { createMcpServer, INSTRUCTIONS } from "@/mcp/server";
+import { fallbackModel } from "./fallback";
 import { matchLanguage } from "./match-language";
-import { retryEmpty } from "./retry-empty";
+import { availableModels } from "./models";
 
-export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 /** Enough for search, menu, cart edits and a preview, and stops a loop. */
 const MAX_STEPS = 12;
-
-export const modelId = () => process.env.GENIE_MODEL || DEFAULT_MODEL;
 
 const GENIE_INSTRUCTIONS = `You are Genie, Twiggy's food ordering assistant.
 
@@ -90,18 +87,22 @@ function requireReplyBeforeOrdering(tools: ToolSet): ToolSet {
 
 /**
  * Genie for one user message. It is an MCP client of the same server that
- * /mcp exposes, connected in memory, so both follow exactly the same rules.
+ * /mcp exposes, connected in memory, so both follow exactly the same rules. The
+ * tools and instructions are the same for every model, backups included.
  */
 export async function createGenie(
   userId: string,
-  model: LanguageModelV4 = google(modelId()),
+  models: LanguageModelV4[] = availableModels(),
 ) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createMcpServer(userId).connect(serverSide);
   const client = await createMCPClient({ transport: clientSide });
 
   return new ToolLoopAgent({
-    model: wrapLanguageModel({ model, middleware: [matchLanguage, retryEmpty] }),
+    model: wrapLanguageModel({
+      model: fallbackModel(models),
+      middleware: matchLanguage,
+    }),
     instructions: GENIE_INSTRUCTIONS,
     tools: requireReplyBeforeOrdering(await client.tools()),
     stopWhen: isStepCount(MAX_STEPS),

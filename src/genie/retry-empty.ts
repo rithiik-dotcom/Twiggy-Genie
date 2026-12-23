@@ -1,18 +1,8 @@
 import type {
   LanguageModelV4CallOptions,
-  LanguageModelV4Content,
   LanguageModelV4Middleware,
-  LanguageModelV4StreamPart,
 } from "@ai-sdk/provider";
-
-const saysSomething = (part: LanguageModelV4Content) =>
-  part.type === "tool-call" || (part.type === "text" && part.text.trim() !== "");
-
-const startsSomething = (part: LanguageModelV4StreamPart) =>
-  part.type === "error" ||
-  part.type === "tool-call" ||
-  part.type === "tool-input-start" ||
-  (part.type === "text-delta" && part.delta.trim() !== "");
+import { peek, saysSomething } from "./peek";
 
 const withNote = (
   params: LanguageModelV4CallOptions,
@@ -50,26 +40,7 @@ export const retryEmpty: LanguageModelV4Middleware = {
 
   wrapStream: async ({ doStream, model, params }) => {
     const first = await doStream();
-    const reader = first.stream.getReader();
-    const held: LanguageModelV4StreamPart[] = [];
-    // Hold parts back only until we know that this answer is not empty.
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return model.doStream(withNote(params));
-      held.push(value);
-      if (startsSomething(value)) break;
-    }
-    const stream = new ReadableStream<LanguageModelV4StreamPart>({
-      start(controller) {
-        for (const part of held) controller.enqueue(part);
-      },
-      async pull(controller) {
-        const { done, value } = await reader.read();
-        if (done) controller.close();
-        else controller.enqueue(value);
-      },
-      cancel: (reason) => reader.cancel(reason),
-    });
-    return { ...first, stream };
+    const { first: said, stream } = await peek(first.stream);
+    return said ? { ...first, stream } : model.doStream(withNote(params));
   },
 };

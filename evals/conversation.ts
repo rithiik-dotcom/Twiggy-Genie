@@ -70,7 +70,7 @@ function nextUserLine(intent: Intent, turns: Turn[]): string | null {
 /** Runs one intent with a fresh user, a scripted person and the real agent. */
 export async function runIntent(
   intent: Intent,
-  model?: LanguageModelV4,
+  model: LanguageModelV4,
   waitedMs: () => number = () => 0,
 ) {
   const { profile } = evalProfileInput.parse(intent.profile);
@@ -91,7 +91,7 @@ export async function runIntent(
 
   while (line !== null && turns.length < MAX_TURNS) {
     messages.push({ role: "user", content: line });
-    const genie = await createGenie(user.id, model);
+    const genie = await createGenie(user.id, [model]);
     const started = performance.now() - waitedMs();
     const result = await genie.generate({ messages });
     usage.turnMs.push(Math.round(performance.now() - waitedMs() - started));
