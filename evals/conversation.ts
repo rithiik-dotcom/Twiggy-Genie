@@ -1,4 +1,5 @@
-import type { LanguageModel, ModelMessage } from "ai";
+import type { LanguageModelV4 } from "@ai-sdk/provider";
+import type { ModelMessage } from "ai";
 import { evalProfileInput } from "../src/domain/profile";
 import { createGenie } from "../src/genie/agent";
 import { findUserByToken } from "../src/server/auth";
@@ -47,7 +48,7 @@ function nextUserLine(intent: Intent, turns: Turn[]): string | null {
 /** Runs one intent with a fresh user, a scripted person and the real agent. */
 export async function runIntent(
   intent: Intent,
-  model?: LanguageModel,
+  model?: LanguageModelV4,
   waitedMs: () => number = () => 0,
 ) {
   const { profile } = evalProfileInput.parse(intent.profile);

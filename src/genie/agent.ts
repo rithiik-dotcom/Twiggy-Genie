@@ -1,13 +1,15 @@
 import { google } from "@ai-sdk/google";
+import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { createMCPClient } from "@ai-sdk/mcp";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import {
   isStepCount,
   ToolLoopAgent,
-  type LanguageModel,
   type ToolSet,
+  wrapLanguageModel,
 } from "ai";
 import { createMcpServer, INSTRUCTIONS } from "@/mcp/server";
+import { retryEmpty } from "./retry-empty";
 
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 /** Enough for search, menu, cart edits and a preview, and stops a loop. */
@@ -25,7 +27,6 @@ Ask or act:
 - If they leave the choice to you, choose something and preview it. Do not ask again.
 - When they name a price limit, it covers the whole order. Pass it as max_total to preview_order.
 - To swap a dish, remove the old one with update_cart and add the new one.
-- Only suggest dishes you have seen in a tool result. To offer an alternative, search for one first.
 - If a dish is refused for diet or allergies, say why and offer something that is safe. Never suggest removing an allergy.
 
 Style:
@@ -90,14 +91,14 @@ function requireReplyBeforeOrdering(tools: ToolSet): ToolSet {
  */
 export async function createGenie(
   userId: string,
-  model: LanguageModel = google(modelId()),
+  model: LanguageModelV4 = google(modelId()),
 ) {
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await createMcpServer(userId).connect(serverSide);
   const client = await createMCPClient({ transport: clientSide });
 
   return new ToolLoopAgent({
-    model,
+    model: wrapLanguageModel({ model, middleware: retryEmpty }),
     instructions: GENIE_INSTRUCTIONS,
     tools: requireReplyBeforeOrdering(await client.tools()),
     stopWhen: isStepCount(MAX_STEPS),

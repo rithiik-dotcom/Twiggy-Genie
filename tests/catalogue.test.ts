@@ -96,6 +96,25 @@ test("dataset traps give an honest empty answer", async () => {
   });
 });
 
+test("an empty search offers real dishes the user can eat", async () => {
+  const prawn = await search(
+    { allergens: ["shellfish"], city: "Chennai" },
+    { query: "prawn curry" },
+  );
+  expect(prawn.no_match_reason).toContain("diet or allergies");
+  expect(prawn.alternatives).toHaveLength(5);
+  expect(JSON.stringify(prawn.alternatives)).not.toMatch(/prawn|crab/i);
+
+  const dessert = await search(
+    { diet: "veg", allergens: ["tree_nut"], city: "Mumbai" },
+    { cuisine: "Desserts", max_price: 150 },
+  );
+  for (const dish of dessert.alternatives as { price: number }[]) {
+    expect(dish.price).toBeLessThanOrEqual(150);
+  }
+  expect((await search({}, { cuisine: "Chinese" })).alternatives).toEqual([]);
+});
+
 test("closed restaurants are not offered, but are named when asked for", async () => {
   const result = await search({}, { query: "Spice Junction 13" });
   expect(result.total_restaurants).toBe(0);

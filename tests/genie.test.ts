@@ -1,5 +1,8 @@
-import type { LanguageModelV4CallOptions } from "@ai-sdk/provider";
-import type { ModelMessage } from "ai";
+import type {
+  LanguageModelV4CallOptions,
+  LanguageModelV4StreamPart,
+} from "@ai-sdk/provider";
+import { simulateReadableStream, type ModelMessage } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeAll, expect, test, vi } from "vitest";
 import { POST as chat } from "@/app/api/chat/route";
@@ -73,6 +76,44 @@ test("a model cannot give the second yes above ₹2,000 by itself", async () => 
     messages.push(...result.responseMessages, YES);
     expect(await listOrders(user.id)).toHaveLength(expected);
   }
+});
+
+test("an empty answer is asked for once more", async () => {
+  const user = await newUser();
+  const model = scriptedModel([{ text: "" }, { text: "Hello!" }]);
+  const genie = await createGenie(user.id, model);
+  expect((await genie.generate({ prompt: "hi" })).text).toBe("Hello!");
+});
+
+test("an empty stream is asked for once more, and text is not lost", async () => {
+  const user = await newUser();
+  const answers = [[], ["Hel", "lo!"]];
+  const model = new MockLanguageModelV4({
+    doStream: async () => ({
+      stream: simulateReadableStream<LanguageModelV4StreamPart>({
+        chunks: [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "1" },
+          ...answers
+            .shift()!
+            .map((delta) => ({ type: "text-delta" as const, id: "1", delta })),
+          { type: "text-end", id: "1" },
+          {
+            type: "finish",
+            finishReason: { unified: "stop", raw: undefined },
+            usage: {
+              inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+              outputTokens: { total: 1, text: 1, reasoning: 0 },
+            },
+          },
+        ],
+      }),
+    }),
+  });
+  const genie = await createGenie(user.id, model);
+  const result = await genie.stream({ prompt: "hi" });
+  expect(await result.text).toBe("Hello!");
+  expect(model.doStreamCalls).toHaveLength(2);
 });
 
 test("the model is told each result once, not twice", async () => {

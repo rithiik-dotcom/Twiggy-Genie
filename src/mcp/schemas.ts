@@ -48,6 +48,20 @@ export const searchOutput = z.object({
     .string()
     .nullable()
     .describe("Why nothing was found. Give the user this reason"),
+  alternatives: z
+    .array(
+      z.object({
+        dish_id: z.string(),
+        name: z.string(),
+        price: rupees,
+        restaurant: z.string(),
+        cuisine: z.string(),
+        eta_minutes: z.number().int(),
+      }),
+    )
+    .describe(
+      "After an empty search: real dishes this user can eat. Offer one or two of these by name, and nothing else",
+    ),
 });
 
 export const menuOutput = z.object({

@@ -13,6 +13,7 @@ type Restaurant = typeof restaurants.$inferSelect;
 type Dish = typeof dishes.$inferSelect;
 
 const DISHES_PER_RESTAURANT = 5;
+const MAX_ALTERNATIVES = 5;
 
 // Strict, so a misspelled filter is an error and never silently ignored.
 export const searchInput = z.strictObject({
@@ -128,14 +129,31 @@ export async function searchRestaurants(
   };
   const compare = SORTS[filters.sort];
   let unsafeMatches = 0;
+  const others: { closeness: number; dish: FoundDish; restaurant: Restaurant }[] =
+    [];
   const found = new Map<string, { restaurant: Restaurant; dishes: FoundDish[] }>();
   for (const { dish, restaurant } of rows) {
-    if (cuisine && restaurant.cuisine.toLowerCase() !== cuisine) continue;
     if (dish.price > (filters.max_price ?? Infinity)) continue;
-    if (!matches(query, dish.name, restaurant.name, restaurant.cuisine)) continue;
     const result = publicDish(dish, restaurant, profile);
     if (result.eta_minutes > (filters.max_eta_minutes ?? Infinity)) continue;
-    if (dishProblem(dish, profile) || dishProblem(dish, extraRules)) {
+
+    const safe = !dishProblem(dish, profile) && !dishProblem(dish, extraRules);
+    const sameCuisine = !cuisine || restaurant.cuisine.toLowerCase() === cuisine;
+    if (
+      !sameCuisine ||
+      !matches(query, dish.name, restaurant.name, restaurant.cuisine)
+    ) {
+      if (safe) {
+        const similar = words(query).some((word) => matches(word, dish.name));
+        others.push({
+          closeness: (cuisine && sameCuisine ? 2 : 0) + (similar ? 1 : 0),
+          dish: result,
+          restaurant,
+        });
+      }
+      continue;
+    }
+    if (!safe) {
       unsafeMatches += 1;
       continue;
     }
@@ -182,7 +200,35 @@ export async function searchRestaurants(
           : closed.length > 0
             ? "The restaurant is closed right now"
             : `Nothing open in ${profile.city} matches these filters`,
+    /** Real dishes to offer after an empty search, so none are made up. */
+    alternatives: groups.length > 0 ? [] : pickAlternatives(others, compare),
   };
+}
+
+/** The closest safe dishes, each name once. */
+function pickAlternatives(
+  others: { closeness: number; dish: FoundDish; restaurant: Restaurant }[],
+  compare: (a: FoundDish, b: FoundDish) => number,
+) {
+  const picked = new Map<string, object>();
+  const sorted = others.toSorted(
+    (a, b) => b.closeness - a.closeness || compare(a.dish, b.dish),
+  );
+  for (const { dish, restaurant } of sorted) {
+    // "Fish Fry (Large)" and "Fish Fry (Combo)" are one idea, not two.
+    const name = dish.name.replace(/ \((Regular|Large|Combo|Special)\)$/, "");
+    if (picked.has(name)) continue;
+    picked.set(name, {
+      dish_id: dish.id,
+      name: dish.name,
+      price: dish.price,
+      restaurant: restaurant.name,
+      cuisine: restaurant.cuisine,
+      eta_minutes: dish.eta_minutes,
+    });
+    if (picked.size === MAX_ALTERNATIVES) break;
+  }
+  return [...picked.values()];
 }
 
 async function findClosed(city: string, query: string) {
