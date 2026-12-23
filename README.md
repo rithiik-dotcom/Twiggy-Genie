@@ -75,6 +75,8 @@ The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorizatio
 }
 ```
 
+Tried in Claude Desktop against the live site on 2026-12-23. For "find me a spicy veg dish under ₹300, and show me the total before ordering", Claude showed a ₹272 preview and waited. It ordered only after a yes, then tracked and cancelled the order.
+
 **MCP Inspector:**
 
 ```bash
