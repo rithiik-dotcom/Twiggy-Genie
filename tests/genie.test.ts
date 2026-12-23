@@ -83,6 +83,9 @@ test("an empty answer is asked for once more", async () => {
   const model = scriptedModel([{ text: "" }, { text: "Hello!" }]);
   const genie = await createGenie(user.id, model);
   expect((await genie.generate({ prompt: "hi" })).text).toBe("Hello!");
+  const [first, second] = model.doGenerateCalls;
+  expect(second.prompt).toHaveLength(first.prompt.length + 1);
+  expect(JSON.stringify(second.prompt.at(-1))).toContain("does not confirm");
 });
 
 test("an empty stream is asked for once more, and text is not lost", async () => {
