@@ -158,7 +158,7 @@ export default async function RestaurantsPage({ searchParams }: PageProps<"/rest
                           {restaurant.dishes.slice(0, 2).map((dish) => dish.name).join(", ")}
                         </p>
                         <p className="mt-1 text-base font-semibold text-leaf">
-                          {restaurant.matching_dishes} {restaurant.matching_dishes === 1 ? "dish" : "dishes"} you can eat
+                          {restaurant.matching_dishes} {restaurant.matching_dishes === 1 ? "choice" : "choices"} you can eat
                         </p>
                       </div>
                     </Link>

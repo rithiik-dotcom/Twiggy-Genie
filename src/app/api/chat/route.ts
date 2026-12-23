@@ -9,6 +9,7 @@ import { z } from "zod";
 import { createGenie } from "@/genie/agent";
 import { describeModelError } from "@/genie/model-errors";
 import { requireUser } from "@/server/auth";
+import { countGuestMessage } from "@/server/guests";
 import { HttpError, readJson, route } from "@/server/http";
 import { requireProfile } from "@/server/profiles";
 
@@ -47,6 +48,8 @@ export const POST = route(async (request) => {
       `Send a message of up to ${MAX_TEXT} characters`,
     );
   }
+
+  await countGuestMessage(user);
 
   const recent = messages.slice(-KEEP_MESSAGES);
   // A conversation has to start with the user, not halfway through an answer.

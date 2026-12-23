@@ -46,7 +46,7 @@ Every call creates a new user with that profile and returns `{"token": "...", "e
 
 ## Connect an AI assistant (MCP)
 
-The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorization: Bearer <token>`. Use a test token from above, or log in and create your own on the profile page.
+The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorization: Bearer <token>`. Use a test token from above, or log in and open `/connect`. That page makes a token and builds the finished settings file for Claude Desktop or Cursor, keeping whatever is already in yours.
 
 **Cursor** (`~/.cursor/mcp.json`):
 
@@ -121,11 +121,16 @@ One limit: code can prove that a preview was made, but not that a human read it.
 | `/chat` | Genie. Search results, the bill and the order show up as cards you can tap |
 | `/restaurants`, `/restaurants/:id` | Browse open restaurants and full menus. Dishes you cannot have are set apart, with the reason |
 | `/orders` | Follow an order live, cancel it, or order an old one again |
-| `/profile` | Diet, allergies, address, budget and your MCP token |
+| `/connect` | Copy and paste setup for Claude Desktop, Cursor, Claude Code and other MCP apps |
+| `/profile` | Diet, allergies, address and budget |
 
 The cart is the same one everywhere, and checking out by hand uses the same preview, confirmation id and second confirmation as Genie. So the app still takes orders when Gemini is not available.
 
 The chat opens with ideas for the time of day in India, limited to dishes that are open and safe for you. A dish you have ordered at least twice comes first, as your usual.
+
+**Try the demo** on the home page needs no account. Each visitor gets a fresh user of their own: vegetarian, allergic to peanut, in Bengaluru. To protect the model's daily limit, guests can send 30 Genie messages each and 100 all together in 24 hours (`GUEST_MESSAGES_PER_DAY`), and one address can start 30 demos. Accounts have no such limit, and menus and checkout work for guests even after it.
+
+A menu row that differs only in size shows as one dish with choices. This happens on the page only. The API and the MCP tools return the dataset's rows as they are.
 
 The dataset has no photos, so every dish is drawn in code (`src/components/art/dish-art.tsx`).
 
@@ -240,6 +245,7 @@ Not run in full yet.
 | Endpoint | What it does |
 | --- | --- |
 | `POST /api/auth/signup` | Create an account from `name`, `email`, `password`, and log in |
+| `POST /api/auth/demo` | Start a session as a new guest |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start or end a session |
 | `GET /api/profile`, `PUT /api/profile` | Read or save diet, allergens, city, address and budget |
 | `POST /api/eval/token` | Create a test user and token |

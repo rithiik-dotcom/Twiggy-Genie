@@ -4,6 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { withAsk } from "@/domain/ask";
+import { DemoButton } from "./demo-button";
 
 export function AskForm({ examples }: { examples: string[] }) {
   const router = useRouter();
@@ -43,6 +44,13 @@ export function AskForm({ examples }: { examples: string[] }) {
             {example}
           </button>
         ))}
+      </div>
+      <div className="mt-6">
+        <DemoButton
+          ask={text}
+          className="min-h-12 rounded-xl bg-ink px-6 pt-0.5 text-lg font-semibold text-white hover:bg-black disabled:opacity-70"
+        />
+        <span className="ml-4 inline-block">No account needed</span>
       </div>
     </form>
   );

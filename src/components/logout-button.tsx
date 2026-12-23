@@ -6,7 +6,7 @@ import { useState } from "react";
 import { call } from "./api";
 import { useConversation } from "./conversation";
 
-export function LogoutButton() {
+export function LogoutButton({ label }: { label: string }) {
   const router = useRouter();
   const { clear } = useConversation();
   const [failed, setFailed] = useState(false);
@@ -23,7 +23,7 @@ export function LogoutButton() {
   return (
     <button type="button" className="button-secondary" onClick={logOut}>
       <LogOut className="size-4" aria-hidden="true" />
-      {failed ? "Try logging out again" : "Log out"}
+      {failed ? "That did not work. Try again" : label}
     </button>
   );
 }

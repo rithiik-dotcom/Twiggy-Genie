@@ -77,6 +77,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | `auth_tokens`, `login_failures` | Only token hashes are stored. Browser and MCP tokens are separate kinds |
 | `restaurants`, `dishes` | The contest dataset. Every deploy imports it again |
 | `cart_items` | One cart per user, from one restaurant |
+| `guest_usage` | Counts demo starts and guest messages for 24 hours. Addresses are hashed |
 | `confirmations` | What the user was shown, as a hash |
 | `orders`, `order_items` | Names and prices are copied, so later menu changes do not alter old orders |
 

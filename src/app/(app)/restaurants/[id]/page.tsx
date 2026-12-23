@@ -2,50 +2,18 @@ import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { DishArt } from "@/components/art/dish-art";
 import { CartPanel } from "@/components/cart-panel";
-import { allergenName, Rating, Spice, VegMark } from "@/components/food-marks";
-import { Quantity } from "@/components/quantity";
+import { Rating } from "@/components/food-marks";
+import { MenuList } from "@/components/menu-list";
+import { groupBySize } from "@/domain/dish-name";
 import { getMenu } from "@/server/catalogue";
 import { HttpError } from "@/server/http";
 import { requirePageProfile } from "@/server/page-user";
 
 export const metadata: Metadata = { title: "Menu" };
 
-type Dish = Awaited<ReturnType<typeof getMenu>>["dishes"][number];
-
-function DishRow({ dish, canOrder }: { dish: Dish; canOrder: boolean }) {
-  return (
-    <li className="flex gap-4 border-b border-line py-5">
-      <div className="min-w-0 flex-1 leading-snug">
-        <div className="flex items-start gap-2">
-          <span className="mt-1">
-            <VegMark type={dish.veg_type} />
-          </span>
-          <h3 className="text-lg leading-snug font-bold">{dish.name}</h3>
-        </div>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="font-semibold tabular-nums">₹{dish.price}</span>
-          <Rating value={dish.rating} />
-          <Spice level={dish.spice_level} />
-        </p>
-        <p className="mt-1 text-base text-muted">
-          {dish.eta_minutes} min
-          {dish.allergens.length > 0 && `. Contains ${dish.allergens.map(allergenName).join(", ")}`}
-        </p>
-        {dish.not_for_you && <p className="mt-1 text-base text-chilli">{dish.not_for_you}</p>}
-      </div>
-      <div className="flex w-28 shrink-0 flex-col items-center">
-        <DishArt name={dish.name} className={`size-28 rounded-2xl ${dish.not_for_you ? "opacity-60 grayscale" : ""}`} />
-        {canOrder && !dish.not_for_you && (
-          <div className="-mt-5">
-            <Quantity dishId={dish.id} name={dish.name} />
-          </div>
-        )}
-      </div>
-    </li>
-  );
-}
+const plural = (count: number, one: string, many: string) =>
+  `${count} ${count === 1 ? one : many}`;
 
 export default async function MenuPage({ params }: PageProps<"/restaurants/[id]">) {
   const { user, profile } = await requirePageProfile();
@@ -84,24 +52,18 @@ export default async function MenuPage({ params }: PageProps<"/restaurants/[id]"
           )}
 
           <h2 className="mt-8 text-2xl">
-            {yours.length > 0 ? `${yours.length} dishes you can eat` : "Nothing here fits your diet and allergies"}
+            {yours.length > 0
+              ? `${plural(groupBySize(yours).length, "dish", "dishes")} you can eat`
+              : "Nothing here fits your diet and allergies"}
           </h2>
-          <ul className="xl:grid xl:grid-cols-2 xl:gap-x-10">
-            {yours.map((dish) => (
-              <DishRow key={dish.id} dish={dish} canOrder={canOrder} />
-            ))}
-          </ul>
+          <MenuList dishes={yours} canOrder={canOrder} />
 
           {others.length > 0 && (
             <details className="mt-8">
               <summary className="min-h-11 text-lg font-bold">
-                {others.length} {others.length === 1 ? "dish" : "dishes"} not for you
+                {plural(groupBySize(others).length, "dish", "dishes")} not for you
               </summary>
-              <ul className="xl:grid xl:grid-cols-2 xl:gap-x-10">
-                {others.map((dish) => (
-                  <DishRow key={dish.id} dish={dish} canOrder={canOrder} />
-                ))}
-              </ul>
+              <MenuList dishes={others} canOrder={canOrder} />
             </details>
           )}
         </div>

@@ -168,9 +168,9 @@ export default async function Home() {
           <div>
             <h2 className="text-4xl leading-tight sm:text-5xl">Already use another assistant?</h2>
             <p className="mt-4 max-w-lg text-lg text-muted">
-              Twiggy is also an MCP server. Create a token on your profile page,
-              add it to Claude, Cursor or any MCP app, and order from there. The
-              same cart, the same rules.
+              Twiggy is also an MCP server. Connect it to Claude, Cursor or any
+              MCP app with copy and paste setup, and order from there. The same
+              cart, the same rules.
             </p>
             <Link href="/signup" className="button mt-6">
               Create your account

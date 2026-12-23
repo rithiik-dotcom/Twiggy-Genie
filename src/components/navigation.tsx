@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, MessageCircle, ReceiptText, Store, UserRound } from "lucide-react";
+import { MapPin, MessageCircle, Plug, ReceiptText, Store, UserRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,6 +8,7 @@ const PAGES = [
   { href: "/chat", label: "Genie", Icon: MessageCircle },
   { href: "/restaurants", label: "Restaurants", Icon: Store },
   { href: "/orders", label: "Orders", Icon: ReceiptText },
+  { href: "/connect", label: "Connect AI", Icon: Plug },
   { href: "/profile", label: "Profile", Icon: UserRound },
 ];
 
@@ -39,14 +40,14 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="grid shrink-0 grid-cols-4 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="grid shrink-0 grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
     >
       {PAGES.map(({ href, label, Icon }) => (
         <Link
           key={href}
           href={href}
           aria-current={current(href)}
-          className="flex h-15 flex-col items-center justify-center gap-0.5 text-sm font-medium text-muted aria-[current=page]:font-bold aria-[current=page]:text-chilli"
+          className="flex h-15 flex-col items-center justify-center gap-0.5 text-[13px] font-medium text-muted aria-[current=page]:font-bold aria-[current=page]:text-chilli"
         >
           <Icon className="size-6" aria-hidden="true" /> {label}
         </Link>

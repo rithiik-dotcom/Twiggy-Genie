@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { withAsk } from "@/domain/ask";
 import { call } from "./api";
+import { DemoButton } from "./demo-button";
 
 export function AuthForm({ mode, ask }: { mode: "login" | "signup"; ask: string }) {
   const router = useRouter();
@@ -82,6 +83,10 @@ export function AuthForm({ mode, ask }: { mode: "login" | "signup"; ask: string 
           {isSignup ? "Log in" : "Create an account"}
         </Link>
       </p>
+      <div className="border-t border-line pt-5">
+        <DemoButton className="button-secondary w-full" ask={ask} />
+        <p className="mt-2 text-center text-base text-muted">No account needed</p>
+      </div>
     </form>
   );
 }

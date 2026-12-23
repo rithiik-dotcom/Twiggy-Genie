@@ -52,6 +52,21 @@ export async function findBearerUser(request: Request) {
   return token ? findUserByToken(token, "mcp") : undefined;
 }
 
+/** When the current personal token stops working, or null if there is none. */
+export async function mcpTokenExpiry(userId: string) {
+  const [token] = await getDb()
+    .select({ expiresAt: authTokens.expiresAt })
+    .from(authTokens)
+    .where(
+      and(
+        eq(authTokens.userId, userId),
+        eq(authTokens.kind, "mcp"),
+        gt(authTokens.expiresAt, new Date()),
+      ),
+    );
+  return token?.expiresAt ?? null;
+}
+
 /** Makes a new personal MCP token and cancels the old ones. */
 export async function replaceMcpToken(userId: string) {
   return getDb().transaction(async (tx) => {
