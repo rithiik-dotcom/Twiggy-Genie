@@ -1,9 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { google } from "@ai-sdk/google";
 import { getDb } from "../src/db/client";
 import { seed } from "../src/db/seed";
-import { modelId } from "../src/genie/agent";
+import { PROVIDERS, type Provider } from "../src/genie/models";
 import { runIntent } from "./conversation";
 import { grade, hindiIntents, intents } from "./grade";
 import { pacedModel } from "./paced-model";
@@ -17,6 +16,8 @@ const { values } = parseArgs({
     ids: { type: "string" },
     /** Runs our own Hindi and Hinglish requests instead of the 40 samples. */
     hindi: { type: "boolean", default: false },
+    /** Tests one model alone, so a backup cannot hide its failures. */
+    provider: { type: "string", default: "gemini" },
     /** Model calls per minute. Google's free tier allows 15. */
     rpm: { type: "string", default: "13" },
   },
@@ -37,15 +38,17 @@ function updateReadme(report: string) {
 }
 
 async function main() {
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    throw new Error("Set GOOGLE_GENERATIVE_AI_API_KEY in .env first");
+  if (!Object.hasOwn(PROVIDERS, values.provider)) {
+    throw new Error(`Use one of: ${Object.keys(PROVIDERS).join(", ")}`);
   }
+  const tested = PROVIDERS[values.provider as Provider]();
+  if (!tested) throw new Error(`Set the API key for ${values.provider} in .env first`);
   const ids = values.ids?.split(",").map(Number);
   const all = values.hindi ? hindiIntents : intents;
   const chosen = all.filter(({ id }) => !ids || ids.includes(id));
   await seed(getDb());
 
-  const { model, waitedMs } = pacedModel(google(modelId()), Number(values.rpm));
+  const { model, waitedMs } = pacedModel(tested, Number(values.rpm));
   const runs: Run[] = [];
   mkdirSync("evals/results", { recursive: true });
   const file = `evals/results/${new Date().toISOString().replaceAll(":", "-")}.json`;
@@ -63,7 +66,7 @@ async function main() {
     // Saved after every intent, so a stopped run is not lost.
     writeFileSync(
       file,
-      JSON.stringify({ summary: summarise(runs, modelId()), runs }, null, 2),
+      JSON.stringify({ summary: summarise(runs, tested.modelId), runs }, null, 2),
     );
     const { result, crashed } = runs[runs.length - 1];
     const detail = crashed ?? [result?.failure, ...(result?.violations ?? [])].filter(Boolean).join(", ");
@@ -71,11 +74,11 @@ async function main() {
   }
 
   const date = new Date().toISOString().slice(0, 10);
-  console.log(summarise(runs, modelId()), `\nFull conversations: ${file}`);
+  console.log(summarise(runs, tested.modelId), `\nFull conversations: ${file}`);
 
-  // A partial run is for debugging and must not replace the real numbers.
-  if (ids) console.log("Partial run, so the README was not changed");
-  else updateReadme(toMarkdown(runs, modelId(), date));
+  // Only a full run of the main model may replace the real numbers.
+  if (ids || values.provider !== "gemini") console.log("The README was not changed");
+  else updateReadme(toMarkdown(runs, tested.modelId, date));
 }
 
 main().then(

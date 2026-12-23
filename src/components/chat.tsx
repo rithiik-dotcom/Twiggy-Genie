@@ -2,6 +2,7 @@
 
 import type { UIMessage } from "ai";
 import { ArrowUp, Languages, Mic, RotateCcw, Square, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NO_BUTTON, YES_BUTTON } from "@/domain/language";
 import type { Suggestion } from "@/server/suggestions";
@@ -180,9 +181,15 @@ export function Chat({
               {error && (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-chilli-soft px-4 py-2">
                   <p className="pt-1">{errorText(error)}.</p>
-                  <button type="button" className="button-quiet" onClick={() => void regenerate()}>
-                    <RotateCcw className="size-4" aria-hidden="true" /> Try again
-                  </button>
+                  <div className="flex gap-5">
+                    <button type="button" className="button-quiet" onClick={() => void regenerate()}>
+                      <RotateCcw className="size-4" aria-hidden="true" /> Try again
+                    </button>
+                    {/* Menus and checkout need no model, so there is always a way to order. */}
+                    <Link href="/restaurants" className="button-quiet">
+                      Order from the menus
+                    </Link>
+                  </div>
                 </div>
               )}
               {awaitingYes && (
