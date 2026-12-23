@@ -6,6 +6,10 @@ Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
 It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [39 of the 40 sample intents](#evals) and broke no safety rule.
 
+| Ask, or try the demo | Check the bill first | Follow the order |
+| --- | --- | --- |
+| ![Home page with a box to ask for food and a demo button](docs/home.png) | ![Checkout with the full bill and a demo payment choice](docs/checkout.png) | ![Order page with the status and a drawn delivery map](docs/tracking.png) |
+
 ## Run it locally
 
 You need Node 22+ and a Postgres database (local, or a free one on [Neon](https://neon.tech)).
@@ -24,6 +28,7 @@ npm run dev            # http://localhost:3000
 
 1. Create a Postgres database on [Neon](https://neon.tech) in the Singapore region.
 2. Import this repo on [Vercel](https://vercel.com/new) and set `DATABASE_URL` to Neon's pooled connection string and `GOOGLE_GENERATIVE_AI_API_KEY` to a [Google AI Studio](https://aistudio.google.com/apikey) key.
+3. Optional: set `OPENROUTER_API_KEY` and `OLLAMA_API_KEY` for the [backup models](#genie-the-web-chat). Tick Preview as well as Production if test versions should have them. Vercel uses a changed key only from the next deploy.
 
 Every deploy creates or updates the tables and dataset first (`vercel-build` in `package.json`).
 
