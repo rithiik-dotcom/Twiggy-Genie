@@ -122,7 +122,7 @@ Log in, save a profile and open `/chat`. Replies stream in, each tool call shows
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
 - **Ask or act.** It acts when it knows what kind of food you want. It asks one short question when it does not ("something nice"), or when a reference points to nothing ("make it two" with an empty cart).
 - **Hindi and Hinglish.** Genie answers in the language and script you use: "kuch teekha 300 ke andar", or "मुझे कुछ तीखा चाहिए".
-- **Voice.** Press Speak, choose English or Hindi / Hinglish, and say what you want. Genie reads its reply aloud. A spoken order still needs a preview and a yes. This uses the browser's own speech tools, so it needs no extra key. The Speak button is hidden in browsers without speech recognition. Some browsers, such as Chrome, send the audio to their own service to turn it into text.
+- **Voice.** Press Speak, choose English or Hindi / Hinglish, and say what you want. Genie reads its reply aloud. A spoken order still needs a preview and a yes. Browsers that can turn speech into text do it themselves. In the others, Genie records until you press Done, up to 20 seconds, and Gemini writes down the words. Recordings are not saved. Some browsers, such as Chrome, send the audio to their own service.
 - **Model.** `gemini-3.5-flash-lite` by default. Set `GENIE_MODEL` to change it.
 
 ## Evals
@@ -233,6 +233,7 @@ Not run in full yet.
 | `GET`, `POST`, `PATCH`, `DELETE /api/cart` | View, add a dish, change a quantity, empty |
 | `POST /api/orders/preview` | Check the cart and get a `confirmation_id` |
 | `POST /api/chat` | Genie's streaming chat |
+| `POST /api/transcribe` | Turn a short WAV recording into text |
 | `POST /api/mcp-token` | Create your MCP token. This cancels your old one |
 | `POST /api/orders` | Place the order with that `confirmation_id` |
 | `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one |

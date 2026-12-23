@@ -8,9 +8,10 @@ import { ToolCall, toolData } from "./tool-call";
 import {
   speak,
   stopSpeaking,
-  useListening,
+  useVoice,
   VOICE_LANGUAGES,
   type VoiceLanguage,
+  type VoiceState,
 } from "./voice";
 
 const EXAMPLES = [
@@ -18,6 +19,13 @@ const EXAMPLES = [
   "Mujhe kuch meetha chahiye",
   "Chicken biryani for two",
 ];
+
+const PLACEHOLDERS: Record<VoiceState, string> = {
+  off: "Tell Genie what you want",
+  listening: "Listening…",
+  recording: "Say what you want, then press Done",
+  writing: "Writing down what you said…",
+};
 
 /** API errors arrive as JSON text. Stream errors are already plain. */
 function errorText({ message }: Error) {
@@ -45,7 +53,8 @@ export function Chat() {
     },
   });
   const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
-  const voice = useListening((text) => send(text, true));
+  const voice = useVoice((text) => send(text, true));
+  const speaking = voice.state !== "off";
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const busy = status === "submitted" || status === "streaming";
@@ -85,7 +94,7 @@ export function Chat() {
   }
 
   function listen() {
-    if (voice.listening) return voice.cancel();
+    if (speaking) return voice.cancel();
     // iPhones only allow sound that starts from a tap, so start it here.
     speak("");
     voice.start(language);
@@ -164,9 +173,9 @@ export function Chat() {
           <input
             className="field mt-0 min-w-0 flex-1"
             aria-label="Message Genie"
-            placeholder={voice.listening ? "Listening…" : "Tell Genie what you want"}
-            value={voice.listening ? voice.heard : draft}
-            readOnly={voice.listening}
+            placeholder={PLACEHOLDERS[voice.state]}
+            value={speaking ? voice.heard : draft}
+            readOnly={speaking}
             maxLength={2000}
             onChange={(event) => setDraft(event.target.value)}
           />
@@ -174,18 +183,21 @@ export function Chat() {
             <button
               type="button"
               className="button-secondary"
-              aria-pressed={voice.listening}
               onClick={listen}
             >
-              {voice.listening ? "Cancel" : "Speak"}
+              {speaking ? "Cancel" : "Speak"}
             </button>
           )}
           {busy ? (
             <button key="stop" type="button" className="button-secondary" onClick={stopAnswer}>
               Stop
             </button>
+          ) : voice.state === "recording" ? (
+            <button key="done" type="button" className="button" onClick={voice.finish}>
+              Done
+            </button>
           ) : (
-            <button key="send" className="button">Send</button>
+            <button key="send" className="button" disabled={speaking}>Send</button>
           )}
         </form>
         {voice.supported && (

@@ -53,6 +53,8 @@ Genie is a tool loop with at most 12 steps for each message. It uses the same MC
 
 Voice is a thin layer in the browser (`src/components/voice.ts`). It turns speech into a normal chat message and reads the reply aloud, so a spoken order passes through exactly the same checks as a typed one. A misheard request leads to a wrong preview, which the user hears before saying yes. An order placed by mistake can still be cancelled until the kitchen starts.
 
+Browser speech recognition is not enough alone. Some browsers do not have it, and others, such as Brave, show it but have no service behind it. When it fails, the page records instead and `/api/transcribe` asks Gemini for the words. Silent recordings are dropped in the browser, so they cost nothing and cannot be misheard as a yes.
+
 Genie should answer in the user's own script, but the model often answered Devanagari in Latin letters. Code can see the script for certain, so `src/genie/match-script.ts` adds a reminder to those requests.
 
 ## Guardrails
