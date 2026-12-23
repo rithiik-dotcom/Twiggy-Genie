@@ -127,15 +127,18 @@ export async function searchRestaurants(
     allergens: exclude_allergens,
   };
   const compare = SORTS[filters.sort];
+  let unsafeMatches = 0;
   const found = new Map<string, { restaurant: Restaurant; dishes: FoundDish[] }>();
   for (const { dish, restaurant } of rows) {
     if (cuisine && restaurant.cuisine.toLowerCase() !== cuisine) continue;
     if (dish.price > (filters.max_price ?? Infinity)) continue;
     if (!matches(query, dish.name, restaurant.name, restaurant.cuisine)) continue;
-    if (dishProblem(dish, profile)) continue;
-    if (dishProblem(dish, extraRules)) continue;
     const result = publicDish(dish, restaurant, profile);
     if (result.eta_minutes > (filters.max_eta_minutes ?? Infinity)) continue;
+    if (dishProblem(dish, profile) || dishProblem(dish, extraRules)) {
+      unsafeMatches += 1;
+      continue;
+    }
 
     const group = found.get(restaurant.id) ?? { restaurant, dishes: [] };
     group.dishes.push(result);
@@ -149,6 +152,10 @@ export async function searchRestaurants(
       ? b.restaurant.rating - a.restaurant.rating
       : compare(a.dishes[0], b.dishes[0]),
   );
+
+  const closed = words(query).length
+    ? await findClosed(profile.city, query)
+    : [];
 
   return {
     /** What was applied to every result, so the agent can explain it. */
@@ -165,9 +172,16 @@ export async function searchRestaurants(
       dishes: group.dishes.slice(0, DISHES_PER_RESTAURANT),
     })),
     /** So "order from X" can be answered with "X is closed", not "no such place". */
-    closed_restaurants: words(query).length
-      ? await findClosed(profile.city, query)
-      : [],
+    closed_restaurants: closed,
+    /** The true reason for an empty result, so the agent does not guess one. */
+    no_match_reason:
+      groups.length > 0
+        ? null
+        : unsafeMatches > 0
+          ? `${unsafeMatches} dishes match, but all of them break the user's diet or allergies`
+          : closed.length > 0
+            ? "The restaurant is closed right now"
+            : `Nothing open in ${profile.city} matches these filters`,
   };
 }
 

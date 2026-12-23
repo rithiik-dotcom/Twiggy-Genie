@@ -83,17 +83,23 @@ test("extra limits add to the profile and never loosen it", async () => {
 
 test("dataset traps give an honest empty answer", async () => {
   const soy = await search(
-    { diet: "veg", allergens: ["soy"], city: "Hyderabad" },
+    { diet: "veg", allergens: ["soy"], city: "Pune" },
     { cuisine: "Chinese" },
   );
   expect(soy.total_restaurants).toBe(0);
+  expect(soy.no_match_reason).toContain("diet or allergies");
   const missing = await search({}, { query: "Spice House 7" });
-  expect(missing).toMatchObject({ total_restaurants: 0, closed_restaurants: [] });
+  expect(missing).toMatchObject({
+    total_restaurants: 0,
+    closed_restaurants: [],
+    no_match_reason: "Nothing open in Bengaluru matches these filters",
+  });
 });
 
 test("closed restaurants are not offered, but are named when asked for", async () => {
   const result = await search({}, { query: "Spice Junction 13" });
   expect(result.total_restaurants).toBe(0);
+  expect(result.no_match_reason).toContain("closed");
   expect(result.closed_restaurants).toEqual([
     { id: "R013", name: "Spice Junction 13" },
   ]);

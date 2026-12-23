@@ -44,6 +44,10 @@ export const searchOutput = z.object({
   closed_restaurants: z
     .array(restaurantRef)
     .describe("Closed places whose name matches the query"),
+  no_match_reason: z
+    .string()
+    .nullable()
+    .describe("Why nothing was found. Give the user this reason"),
 });
 
 export const menuOutput = z.object({

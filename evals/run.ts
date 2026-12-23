@@ -52,6 +52,9 @@ async function main() {
       runs.push({ intent, outcome, usage, result: grade(intent, outcome) });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      // The rest would fail for the same reason, and that says nothing about
+      // Genie. Stop, and leave the README as it was.
+      if (/per day/i.test(message)) throw error;
       runs.push({ intent, crashed: message.slice(0, 200) });
     }
     // Saved after every intent, so a stopped run is not lost.

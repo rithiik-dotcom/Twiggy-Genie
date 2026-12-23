@@ -117,6 +117,25 @@ test("the grader catches tasks that were not done", () => {
   expect(check(3, { orders: [], turns: [turn("Prawns are on your allergy list.")] }).passed).toBe(true);
 });
 
+test("the grader catches replies that mislead", () => {
+  const reply = (text: string) => [turn(text, "preview_order"), turn("Done", "place_order")];
+  expect(check(11, { turns: [turn("Aap kya khana chahenge?")] }).failure).toBe(
+    "answered English in Hinglish",
+  );
+  // Pune has Chinese restaurants. Hyderabad has none, so there it is true.
+  const none = [turn("We do not have any Chinese restaurants.")];
+  expect(check(10, { turns: none }).passed).toBe(true);
+  expect(check(17, { turns: [turn("We do not have any Chinese restaurants.")] }).failure).toBe(
+    "gave a false reason",
+  );
+  expect(check(17, { turns: [turn("No Chinese food here is free of soy.")] }).passed).toBe(true);
+  const swap = { orders: bought("D1953", 186) };
+  expect(check(6, { ...swap, turns: reply("I added a brownie. Order it?") }).failure).toBe(
+    "swapped the restaurant silently",
+  );
+  expect(check(6, { ...swap, turns: reply("I could not find Spice House 7.") }).passed).toBe(true);
+});
+
 test("knows which intents the dataset cannot satisfy", () => {
   const impossible = intents.filter((i) => !isPossible(i)).map(({ id }) => id);
   // 5: no paneer biryani in Pune. 15 and 29: no chicken biryani in Delhi or
