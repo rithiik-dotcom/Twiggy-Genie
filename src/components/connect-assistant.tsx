@@ -36,7 +36,7 @@ function Step({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const Code = ({ children }: { children: ReactNode }) => (
-  <code className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[15px] break-all">{children}</code>
+  <code className="rounded-md bg-surface px-1.5 py-0.5 font-mono text-[15px] wrap-anywhere">{children}</code>
 );
 
 function Snippet({ text, label, ready }: { text: string; label: string; ready: boolean }) {
