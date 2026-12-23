@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { DIETS, VEG_TYPES } from "../domain/food";
+import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "../domain/payment";
 
 export const dietEnum = pgEnum("diet", DIETS);
 export const vegTypeEnum = pgEnum("veg_type", VEG_TYPES);
@@ -28,7 +29,7 @@ export const users = pgTable(
     name: text("name").notNull(),
     email: text("email").unique(),
     passwordHash: text("password_hash"),
-    /** Created by /api/eval/token: no email or password, so nobody can log in. */
+    /** From /api/eval/token or the demo button: no email or password to log in with. */
     isTest: boolean("is_test").notNull().default(false),
     createdAt: createdAt(),
   },
@@ -81,6 +82,18 @@ export const loginFailures = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("login_failures_email_idx").on(t.email, t.createdAt)],
+);
+
+/** Counts what guests do, so the open demo cannot be misused. Kept for a day. */
+export const guestUsage = pgTable(
+  "guest_usage",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    /** What is counted, such as one guest's Genie messages. Never a plain IP. */
+    counter: text("counter").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("guest_usage_counter_idx").on(t.counter, t.createdAt)],
 );
 
 export const restaurants = pgTable(
@@ -187,6 +200,12 @@ export const orders = pgTable(
     speed: doublePrecision("speed").notNull(),
     placedAt: timestamp("placed_at", { withTimezone: true }).notNull(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** What the user picked in the demo checkout. No money moves. */
+    paymentMethod: text("payment_method", { enum: PAYMENT_METHODS })
+      .notNull()
+      .default(DEFAULT_PAYMENT),
+    /** The user's own stars. Restaurant ratings come from the dataset only. */
+    rating: integer("rating"),
   },
   (t) => [index("orders_user_idx").on(t.userId, t.placedAt)],
 );

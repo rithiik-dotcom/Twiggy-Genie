@@ -1,117 +1,145 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { viewCart } from "@/server/carts";
-import type { trackOrder } from "@/server/orders";
+import { ChevronRight, ShoppingBag, TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { DishArt } from "./art/dish-art";
+import { Checkout, useCheckout } from "./checkout";
+import { Dialog } from "./dialog";
+import { OrderProgress } from "./order-progress";
+import { Quantity } from "./quantity";
+import { isActive, useShop, type Cart } from "./shop";
 
-type Cart = Awaited<ReturnType<typeof viewCart>>;
-type Order = Awaited<ReturnType<typeof trackOrder>>;
-
-const REFRESH_MS = 5000;
-
-const STATUS_TEXT: Record<Order["status"], string> = {
-  PLACED: "Order placed",
-  ACCEPTED: "Restaurant accepted",
-  PREPARING: "Being cooked",
-  OUT_FOR_DELIVERY: "On the way",
-  DELIVERED: "Delivered",
-  CANCELLED: "Cancelled",
-};
-
-async function load<T>(url: string): Promise<T | null> {
-  try {
-    const response = await fetch(url);
-    return response.ok ? await response.json() : null;
-  } catch {
-    return null;
-  }
+function CartLines({ cart, onCheckout }: { cart: Cart; onCheckout: () => void }) {
+  const blocked = cart.items.some((item) => item.problem);
+  return (
+    <>
+      <ul className="divide-y divide-line">
+        {cart.items.map((item) => (
+          <li key={item.dish_id} className="animate-rise py-3">
+            <div className="flex items-center gap-3">
+              <DishArt name={item.name} className="size-14 shrink-0 rounded-xl" />
+              <div className="min-w-0 flex-1 text-base leading-snug">
+                <p className="font-semibold">{item.name}</p>
+                <p className="text-muted tabular-nums">₹{item.line_total}</p>
+              </div>
+              <Quantity dishId={item.dish_id} name={item.name} />
+            </div>
+            {item.problem && <p className="mt-2 text-base text-chilli">{item.problem}</p>}
+          </li>
+        ))}
+      </ul>
+      {cart.warnings.map((warning) => (
+        <p key={warning} className="mb-3 flex gap-2 rounded-xl bg-turmeric-soft px-3 pt-2.5 pb-2 text-base">
+          <TriangleAlert className="mt-1 size-4 shrink-0" aria-hidden="true" /> {warning}
+        </p>
+      ))}
+      <div className="flex items-end justify-between border-t border-line pt-3">
+        <span className="text-base text-muted">Arrives in about {cart.eta_minutes} min</span>
+        <span key={cart.total} className="animate-pop text-2xl leading-none font-bold tabular-nums">
+          ₹{cart.total}
+        </span>
+      </div>
+      <button type="button" className="button mt-4 w-full" disabled={blocked} onClick={onCheckout}>
+        {blocked ? "Remove the dish you cannot have" : "Check out"}
+      </button>
+    </>
+  );
 }
 
-/**
- * `version` changes whenever a tool finishes, which reloads the panel. It only
- * keeps reloading by itself while an order is on its way.
- */
-export function CartPanel({ version }: { version: number }) {
-  const [cart, setCart] = useState<Cart | null>(null);
-  const [order, setOrder] = useState<Order | null>(null);
+/** The cart and the order on its way: a side panel, or a bar on a phone. */
+export function CartPanel() {
+  const { cart, orders, failed, refresh } = useShop();
+  const [open, setOpen] = useState(false);
+  const checkout = useCheckout();
 
-  const active =
-    order !== null &&
-    order.status !== "DELIVERED" &&
-    order.status !== "CANCELLED";
-
-  useEffect(() => {
-    let current = true;
-    async function refresh() {
-      const [newCart, history] = await Promise.all([
-        load<Cart>("/api/cart"),
-        load<{ orders: Order[] }>("/api/orders"),
-      ]);
-      if (!current) return;
-      if (newCart) setCart(newCart);
-      if (history) setOrder(history.orders[0] ?? null);
-    }
-    void refresh();
-    const timer = active ? setInterval(refresh, REFRESH_MS) : undefined;
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [version, active]);
+  const active = orders?.filter(isActive) ?? [];
+  const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const wide = count > 0 || active.length > 0 || failed;
+  const startCheckout = () => {
+    setOpen(false);
+    void checkout.start();
+  };
 
   return (
-    <aside className="max-h-[35dvh] space-y-4 overflow-y-auto md:max-h-none md:w-72 md:shrink-0">
-      <section className="rounded-xl border border-stone-200 bg-white p-4">
-        <h2 className="font-semibold">Your cart</h2>
-        {cart?.restaurant ? (
-          <>
-            <p className="text-sm text-stone-600">{cart.restaurant.name}</p>
-            <ul className="mt-3 space-y-2 text-sm">
-              {cart.items.map((item) => (
-                <li key={item.dish_id}>
-                  <div className="flex justify-between gap-3">
-                    <span>
-                      {item.quantity} × {item.name}
-                    </span>
-                    <span>₹{item.line_total}</span>
-                  </div>
-                  {item.problem && <p className="text-red-700">{item.problem}</p>}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 flex justify-between border-t border-stone-200 pt-3 font-semibold">
-              <span>Total</span>
-              <span>₹{cart.total}</span>
-            </p>
-            <p className="text-sm text-stone-600">
-              About {cart.eta_minutes} minutes
-            </p>
-            {cart.warnings.map((warning) => (
-              <p key={warning} className="mt-2 text-sm text-amber-800">
-                {warning}
-              </p>
-            ))}
-          </>
-        ) : (
-          <p className="mt-1 text-sm text-stone-600">
-            {cart ? "Nothing here yet." : "Loading"}
-          </p>
-        )}
-      </section>
+    <>
+      <aside
+        aria-label="Cart and orders"
+        className={`hidden shrink-0 overflow-x-hidden overflow-y-auto border-l border-line bg-surface transition-[width] duration-300 ease-out lg:block ${wide ? "w-[23rem]" : "w-28"}`}
+      >
+        {/* The content keeps its width, so nothing wraps while the panel opens. */}
+        <div className={wide ? "w-[calc(23rem-1px)] p-4" : "px-2 py-6 text-center"}>
+          <section className={wide ? "card p-4" : ""}>
+            <h2 className={wide ? "text-xl" : "sr-only"}>Your cart</h2>
+            {cart?.restaurant ? (
+              <>
+                <Link href={`/restaurants/${cart.restaurant.id}`} className="text-base text-muted underline-offset-2 hover:underline">
+                  {cart.restaurant.name}
+                </Link>
+                <CartLines cart={cart} onCheckout={startCheckout} />
+              </>
+            ) : cart ? (
+              <div className={wide ? "mt-1 flex items-center gap-2 text-base text-muted" : "text-base leading-snug text-muted"}>
+                <ShoppingBag className={wide ? "size-5" : "mx-auto mb-2 size-7"} strokeWidth={1.5} aria-hidden="true" />
+                Your cart is empty
+              </div>
+            ) : failed ? (
+              <div className="py-4 text-base">
+                <p>Your cart did not load.</p>
+                <button type="button" className="button-quiet" onClick={() => void refresh()}>
+                  Try again
+                </button>
+              </div>
+            ) : (
+              <div className="skeleton mx-auto size-12" role="status" aria-label="Loading your cart" />
+            )}
+          </section>
 
-      {order && (
-        <section className="rounded-xl border border-stone-200 bg-white p-4">
-          <h2 className="font-semibold">Latest order</h2>
-          <p className="text-sm text-stone-600">{order.restaurant.name}</p>
-          <p className="mt-2 font-medium text-green-800" role="status">
-            {STATUS_TEXT[order.status]}
-          </p>
-          <p className="text-sm text-stone-600">
-            {order.minutes_left ? `${order.minutes_left} minutes left, ` : ""}₹
-            {order.total}
-          </p>
-        </section>
+          {active.map((order) => (
+            <Link key={order.order_id} href="/orders" className="card mt-4 block p-4 hover:border-ink/40">
+              <OrderProgress order={order} />
+              <p className="mt-3 flex items-center justify-between text-base text-muted">
+                {order.restaurant.name}, ₹{order.total}
+                <ChevronRight className="size-5" aria-hidden="true" />
+              </p>
+            </Link>
+          ))}
+        </div>
+      </aside>
+
+      {(count > 0 || active.length > 0) && (
+        <div className="shrink-0 space-y-2 border-t border-line bg-white px-4 py-2 lg:hidden">
+          {/* One bar at a time, to leave room for the chat. */}
+          {count === 0 && active.slice(0, 1).map((order) => (
+            <Link key={order.order_id} href="/orders" className="flex min-h-11 items-center justify-between rounded-xl bg-leaf-soft px-4 pt-1 text-base font-semibold text-leaf">
+              <span>{order.restaurant.name}</span>
+              <span className="flex items-center gap-1">
+                {order.minutes_left} min away <ChevronRight className="size-5" aria-hidden="true" />
+              </span>
+            </Link>
+          ))}
+          {cart && count > 0 && (
+            <button type="button" className="button w-full justify-between" onClick={() => setOpen(true)}>
+              <span key={count} className="animate-pop">
+                {count} {count === 1 ? "item" : "items"}, ₹{cart.total}
+              </span>
+              <span className="flex items-center gap-1">
+                View cart <ChevronRight className="size-5" aria-hidden="true" />
+              </span>
+            </button>
+          )}
+        </div>
       )}
-    </aside>
+      {open && cart && (
+        <Dialog title={cart.restaurant?.name ?? "Your cart"} onClose={() => setOpen(false)}>
+          {cart.restaurant ? (
+            <CartLines cart={cart} onCheckout={startCheckout} />
+          ) : (
+            <p className="text-muted">Your cart is empty.</p>
+          )}
+        </Dialog>
+      )}
+      <Checkout {...checkout} />
+    </>
   );
 }

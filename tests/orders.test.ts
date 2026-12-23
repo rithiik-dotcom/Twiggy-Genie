@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { NextRequest } from "next/server";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import {
   DELETE as emptyCart,
@@ -7,6 +8,7 @@ import {
   POST as addDish,
 } from "@/app/api/cart/route";
 import { POST as cancelRoute } from "@/app/api/orders/[id]/cancel/route";
+import { PUT as rateRoute } from "@/app/api/orders/[id]/rating/route";
 import { GET as trackRoute } from "@/app/api/orders/[id]/route";
 import { POST as previewRoute } from "@/app/api/orders/preview/route";
 import { GET as listRoute, POST as placeRoute } from "@/app/api/orders/route";
@@ -228,4 +230,49 @@ test("an allergen without data is shown as a warning", async () => {
   const { token } = await newUser({ allergens: ["mustard"] });
   const { body } = await add(token);
   expect(body.warnings[0]).toContain("mustard");
+});
+
+const extras = async (token: string) => {
+  const url = "http://localhost/api/orders?include=extras";
+  const { body } = await read(listRoute(new NextRequest(url, { headers: request("GET", { token }).headers })));
+  return body.orders[0];
+};
+
+test("the demo payment is saved for the page and changes nothing else", async () => {
+  const { token } = await newUser();
+  await add(token);
+  const { body } = await preview(token);
+  const placed = await read(
+    placeRoute(request("POST", { token, body: { confirmation_id: body.confirmation_id, payment_method: "upi" } })),
+  );
+  expect(placed.status).toBe(201);
+  expect(placed.body.total).toBe(343);
+  expect(placed.body).not.toHaveProperty("payment_method");
+  const plain = await read(listRoute(request("GET", { token })));
+  expect(plain.body.orders[0]).not.toHaveProperty("payment_method");
+  expect(await extras(token)).toMatchObject({ payment_method: "upi", your_rating: null });
+
+  const other = await newUser();
+  await placeNew(other.token);
+  expect((await extras(other.token)).payment_method).toBe("cash");
+});
+
+test("only the owner can rate an order, once it is delivered", async () => {
+  const { token } = await newUser();
+  const stranger = await newUser();
+  const { body: order } = await placeNew(token);
+  const rate = (as: string, stars: unknown) =>
+    read(rateRoute(request("PUT", { token: as, body: { stars } }), byId(order.order_id)));
+  const [before] = await getDb().select().from(restaurants).where(eq(restaurants.id, order.restaurant.id));
+
+  expect((await rate(token, 5)).body.error.code).toBe("not_delivered");
+  skip(60);
+  expect((await rate(stranger.token, 1)).status).toBe(404);
+  expect((await rate(token, 6)).status).toBe(400);
+  expect((await rate(token, 4)).status).toBe(200);
+  expect((await rate(token, 2)).body.your_rating).toBe(2);
+  expect((await extras(token)).your_rating).toBe(2);
+
+  const [after] = await getDb().select().from(restaurants).where(eq(restaurants.id, order.restaurant.id));
+  expect(after).toEqual(before);
 });

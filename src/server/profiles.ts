@@ -2,11 +2,22 @@ import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb, type Db } from "@/db/client";
 import { profiles, users } from "@/db/schema";
+import { CITY_CENTRES } from "@/domain/geo";
 import type { evalProfileInput, profileInput } from "@/domain/profile";
 import { issueToken } from "./auth";
 import { HttpError } from "./http";
 
 export type Profile = Omit<typeof profiles.$inferSelect, "userId" | "updatedAt">;
+
+/** Has a diet, an allergy and a budget, so the demo shows the rules at work. */
+const DEMO_PROFILE = {
+  diet: "veg",
+  allergens: ["peanut"],
+  budget: 500,
+  address: "12 MG Road",
+  city: "Bengaluru",
+  ...CITY_CENTRES.Bengaluru,
+} satisfies NewProfile;
 
 const profileColumns = {
   diet: profiles.diet,
@@ -57,16 +68,26 @@ export async function saveProfile(
   return profile;
 }
 
-/** A fresh, isolated user for one automated test run. */
-export async function createEvalUser(
-  profile: z.output<typeof evalProfileInput>["profile"],
-) {
-  return getDb().transaction(async (tx) => {
-    const [user] = await tx
-      .insert(users)
-      .values({ name: "Eval user", isTest: true })
-      .returning({ id: users.id });
-    await tx.insert(profiles).values({ userId: user.id, ...profile });
-    return issueToken(tx, user.id, "mcp");
-  });
+type NewProfile = z.output<typeof evalProfileInput>["profile"];
+
+/** A fresh, isolated user that nobody can log in to later. */
+async function insertTestUser(tx: Db, name: string, profile: NewProfile) {
+  const [user] = await tx
+    .insert(users)
+    .values({ name, isTest: true })
+    .returning({ id: users.id });
+  await tx.insert(profiles).values({ userId: user.id, ...profile });
+  return user.id;
+}
+
+/** For one automated test run. */
+export async function createEvalUser(profile: NewProfile) {
+  return getDb().transaction(async (tx) =>
+    issueToken(tx, await insertTestUser(tx, "Eval user", profile), "mcp"),
+  );
+}
+
+/** For one visitor who pressed "Try the demo". The caller starts a session. */
+export async function createDemoUser() {
+  return getDb().transaction((tx) => insertTestUser(tx, "Guest", DEMO_PROFILE));
 }

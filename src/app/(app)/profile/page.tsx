@@ -1,0 +1,51 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { LogoutButton } from "@/components/logout-button";
+import { ProfileForm } from "@/components/profile-form";
+import { getPageProfile, getPageUser } from "@/server/page-user";
+
+export const metadata: Metadata = { title: "Profile" };
+
+export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
+  const user = await getPageUser();
+  if (!user) redirect("/login");
+  const [profile, { ask }] = await Promise.all([
+    getPageProfile(user.id),
+    searchParams,
+  ]);
+  const isGuest = user.email === null;
+  return (
+    <main className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-3xl space-y-10 px-4 py-8 sm:py-10">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-4xl leading-tight">
+              {isGuest ? "Demo profile" : profile ? `Hi, ${user.name}` : `Welcome, ${user.name}`}
+            </h1>
+            <p className="mt-1 text-muted">
+              {isGuest
+                ? "Change anything here and see how the menus and Genie follow it."
+                : profile
+                ? "Every search and every order follows what you set here."
+                : "Three quick things, so every dish Genie finds is one you can eat."}
+            </p>
+          </div>
+          <LogoutButton label={isGuest ? "Leave the demo" : "Log out"} />
+        </div>
+        <ProfileForm profile={profile} ask={typeof ask === "string" ? ask : ""} />
+        {profile && (
+          <section className="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+            <div>
+              <h2 className="text-2xl">Order from another assistant</h2>
+              <p className="mt-1 text-muted">Set up Claude, Cursor or any MCP app in a few minutes.</p>
+            </div>
+            <Link href="/connect" className="button-secondary">
+              Connect your AI
+            </Link>
+          </section>
+        )}
+      </div>
+    </main>
+  );
+}

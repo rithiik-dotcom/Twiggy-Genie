@@ -1,13 +1,121 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui,
+    sans-serif;
+
+  --color-ink: #2b1613;
+  --color-muted: #6e5953;
+  --color-line: #e9e2de;
+  --color-surface: #f7f4f2;
+
+  --color-turmeric: #ffc42e;
+  --color-turmeric-soft: #fff0c7;
+  --color-chilli: #cc2a1a;
+  --color-chilli-dark: #a81f12;
+  --color-chilli-soft: #fdeae6;
+  --color-leaf: #1c7440;
+  --color-leaf-soft: #e3f3e6;
+
+  --shadow-card: 0 1px 2px rgb(43 22 19 / 0.06), 0 6px 20px rgb(43 22 19 / 0.06);
+
+  --animate-rise: rise 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  --animate-pop: pop 0.32s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+  --animate-burst: burst 0.7s 0.15s ease-out both;
+  --animate-dot: dot 1.1s ease-in-out infinite;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  @keyframes pop {
+    from {
+      transform: scale(0.7);
+    }
+  }
+  /* Each piece sits on a turned arm, so "up" is outwards. */
+  @keyframes burst {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(0.4);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-3.2rem) scale(1);
+    }
+  }
+  @keyframes dot {
+    0%,
+    60%,
+    100% {
+      transform: none;
+      opacity: 0.35;
+    }
+    30% {
+      transform: translateY(-4px);
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-white text-ink antialiased;
+    font-size: 17px;
+  }
+  h1,
+  h2 {
+    @apply font-bold tracking-tight text-balance;
+    font-stretch: 108%;
+  }
+  button,
+  summary,
+  select {
+    @apply cursor-pointer disabled:cursor-default;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ink;
+  }
+  dialog::backdrop {
+    background: rgb(43 22 19 / 0.55);
+  }
+}
+
 @layer components {
+  /* Anek sits a little high in its line, so the padding is uneven. */
   .button {
-    @apply cursor-pointer rounded-lg bg-green-800 px-4 py-2.5 font-medium text-white hover:bg-green-900 disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-chilli px-5 pt-2.5 pb-2 leading-snug font-semibold text-white transition-colors hover:bg-chilli-dark disabled:opacity-55;
   }
   .button-secondary {
-    @apply cursor-pointer rounded-lg border border-stone-300 bg-white px-4 py-2.5 font-medium hover:bg-stone-100;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-5 pt-2.5 pb-2 leading-snug font-semibold transition-colors hover:border-ink/40 disabled:opacity-55;
+  }
+  .button-quiet {
+    @apply inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-chilli hover:underline;
   }
   .field {
-    @apply mt-1 block w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5;
+    @apply mt-1.5 block w-full rounded-xl border border-[#cfc4be] bg-white px-4 pt-3 pb-2.5 text-[17px] leading-snug font-normal placeholder:text-muted/80 focus:border-ink focus:outline-1 focus:outline-ink;
+  }
+  .card {
+    @apply rounded-2xl border border-line bg-white;
+  }
+  .choice {
+    @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#cfc4be] bg-white px-4 pt-2 pb-1.5 font-medium transition-colors select-none hover:border-ink has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink;
+  }
+  .skeleton {
+    @apply animate-pulse rounded-xl bg-line/70;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

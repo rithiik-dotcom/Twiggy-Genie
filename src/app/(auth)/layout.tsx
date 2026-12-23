@@ -1,0 +1,25 @@
+import type { ReactNode } from "react";
+import { Thali } from "@/components/art/dish-art";
+import { Logo } from "@/components/logo";
+
+export default function AuthLayout({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-h-dvh flex-col lg:grid lg:grid-cols-2">
+      <div className="relative h-44 shrink-0 overflow-hidden bg-turmeric lg:h-auto">
+        <div className="relative z-10 p-4 sm:p-8">
+          <Logo />
+        </div>
+        <svg
+          viewBox="0 0 200 200"
+          aria-hidden="true"
+          className="absolute top-14 left-1/2 w-[28rem] -translate-x-1/2 lg:top-[58%] lg:left-[42%] lg:w-[58rem] lg:-translate-y-1/2"
+        >
+          <Thali />
+        </svg>
+      </div>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-5 py-10">
+        {children}
+      </main>
+    </div>
+  );
+}

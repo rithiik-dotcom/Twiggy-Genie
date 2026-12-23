@@ -3,6 +3,7 @@ import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type Db } from "@/db/client";
 import { confirmations, orderItems, orders, restaurants } from "@/db/schema";
+import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "@/domain/payment";
 import { orderProgress } from "@/domain/order-status";
 import {
   assertOrderable,
@@ -34,11 +35,18 @@ export const placeOrderInput = z.object({
   confirmation_id: z.string().max(100),
 });
 
+/** Only the web page asks how to pay, so assistants keep a single question. */
+export const checkoutInput = placeOrderInput.extend({
+  payment_method: z.enum(PAYMENT_METHODS).default(DEFAULT_PAYMENT),
+});
+
+export const rateOrderInput = z.object({ stars: z.number().int().min(1).max(5) });
+
 const newId = (prefix: string) =>
   `${prefix}_${randomBytes(12).toString("base64url")}`;
 
 /** Simulated minutes per real minute. 5 delivers a 30 minute order in 6. */
-function simulatorSpeed() {
+export function simulatorSpeed() {
   return z.coerce.number().positive().parse(process.env.ORDER_SPEED || 5);
 }
 
@@ -108,7 +116,10 @@ export async function previewOrder(
 
 export async function placeOrder(
   userId: string,
-  { confirmation_id }: z.output<typeof placeOrderInput>,
+  {
+    confirmation_id,
+    payment_method = DEFAULT_PAYMENT,
+  }: z.output<typeof placeOrderInput> & Partial<z.output<typeof checkoutInput>>,
 ) {
   const result = await getDb().transaction(async (tx) => {
     // Two calls with the same id wait here, so the second one sees it used.
@@ -181,6 +192,7 @@ export async function placeOrder(
         etaMinutes: cart.etaMinutes,
         speed: simulatorSpeed(),
         placedAt: now,
+        paymentMethod: payment_method,
       })
       .returning();
     await tx.insert(orderItems).values(
@@ -264,6 +276,26 @@ async function findOrders(db: Db, userId: string, orderId?: string) {
 
 export const listOrders = (userId: string) => findOrders(getDb(), userId);
 
+/** The same list, with what only the web page shows. */
+export async function listOrdersForPage(userId: string) {
+  const [list, extras] = await Promise.all([
+    listOrders(userId),
+    getDb()
+      .select({ id: orders.id, payment: orders.paymentMethod, rating: orders.rating })
+      .from(orders)
+      .where(eq(orders.userId, userId)),
+  ]);
+  const byId = new Map(extras.map((extra) => [extra.id, extra]));
+  return list.map((order) => {
+    const extra = byId.get(order.order_id);
+    return {
+      ...order,
+      payment_method: extra?.payment ?? DEFAULT_PAYMENT,
+      your_rating: extra?.rating ?? null,
+    };
+  });
+}
+
 export async function trackOrder(
   userId: string,
   orderId: string,
@@ -300,4 +332,21 @@ export async function cancelOrder(userId: string, orderId: string) {
       .where(eq(orders.id, orderId));
     return trackOrder(userId, orderId, tx);
   });
+}
+
+export async function rateOrder(
+  userId: string,
+  orderId: string,
+  { stars }: z.output<typeof rateOrderInput>,
+) {
+  const order = await trackOrder(userId, orderId);
+  if (order.status !== "DELIVERED") {
+    throw new HttpError(
+      409,
+      "not_delivered",
+      "You can rate an order after it is delivered",
+    );
+  }
+  await getDb().update(orders).set({ rating: stars }).where(eq(orders.id, orderId));
+  return { order_id: orderId, your_rating: stars };
 }

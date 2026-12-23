@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { describeModelError } from "@/genie/model-errors";
 import { transcribe } from "@/genie/transcribe";
 import { requireUser } from "@/server/auth";
+import { countGuestMessage } from "@/server/guests";
 import { HttpError, route } from "@/server/http";
 
 export const maxDuration = 30;
@@ -14,7 +15,7 @@ const isWav = (bytes: Uint8Array) =>
 
 /** For browsers that cannot turn speech into text themselves. */
 export const POST = route(async (request) => {
-  await requireUser(request);
+  const user = await requireUser(request);
   if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     throw new HttpError(503, "no_model", "Genie is not connected to a model yet");
   }
@@ -28,6 +29,7 @@ export const POST = route(async (request) => {
   if (!isWav(wav)) {
     throw new HttpError(400, "invalid_audio", "Send a WAV recording");
   }
+  await countGuestMessage(user);
   try {
     return NextResponse.json({ text: await transcribe(wav) });
   } catch (error) {

@@ -1,19 +1,31 @@
-/** Calls our JSON API. Returns an error message to show, or null on success. */
-export async function send(
-  method: "POST" | "PUT",
+type Failure = { code: string; message: string; confirmation_id?: string };
+export type Reply<T> =
+  | { data: T; error?: undefined }
+  | { data?: undefined; error: Failure };
+
+/** Calls our JSON API. Never throws, so callers always have a message to show. */
+export async function call<T = unknown>(
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   url: string,
-  body: unknown = {},
-): Promise<string | null> {
+  body?: unknown,
+): Promise<Reply<T>> {
   try {
     const response = await fetch(url, {
       method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (response.ok) return null;
     const data = await response.json();
-    return data.error?.message ?? "Something went wrong";
+    if (response.ok) return { data };
+    return {
+      error: data.error ?? { code: "failed", message: "Something went wrong" },
+    };
   } catch {
-    return "Could not reach Twiggy. Check your connection and try again";
+    return {
+      error: {
+        code: "offline",
+        message: "Could not reach Twiggy. Check your connection and try again",
+      },
+    };
   }
 }

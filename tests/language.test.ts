@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { hindiIntents, intents } from "../evals/grade";
-import { detectLanguage, replyLanguage, YES_BUTTON } from "@/domain/language";
+import { detectLanguage, NO_BUTTON, replyLanguage, YES_BUTTON } from "@/domain/language";
 
 test("all sample requests are English, and ours are what they say they are", () => {
   for (const { text } of intents) expect(detectLanguage(text), text).toBe("english");
@@ -30,6 +30,7 @@ test.each([
   ["2", null],
   ["ok", null],
   [YES_BUTTON, null],
+  [NO_BUTTON, null],
 ])("%j is %s", (text, expected) => {
   expect(detectLanguage(text)).toBe(expected);
 });

@@ -6,6 +6,10 @@ Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
 It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [39 of the 40 sample intents](#evals) and broke no safety rule.
 
+| Ask, or try the demo | Check the bill first | Follow the order |
+| --- | --- | --- |
+| ![Home page with a box to ask for food and a demo button](docs/home.png) | ![Checkout with the full bill and a demo payment choice](docs/checkout.png) | ![Order page with the status and a drawn delivery map](docs/tracking.png) |
+
 ## Run it locally
 
 You need Node 22+ and a Postgres database (local, or a free one on [Neon](https://neon.tech)).
@@ -24,6 +28,7 @@ npm run dev            # http://localhost:3000
 
 1. Create a Postgres database on [Neon](https://neon.tech) in the Singapore region.
 2. Import this repo on [Vercel](https://vercel.com/new) and set `DATABASE_URL` to Neon's pooled connection string and `GOOGLE_GENERATIVE_AI_API_KEY` to a [Google AI Studio](https://aistudio.google.com/apikey) key.
+3. Optional: set `OPENROUTER_API_KEY` and `OLLAMA_API_KEY` for the [backup models](#genie-the-web-chat). Tick Preview as well as Production if test versions should have them. Vercel uses a changed key only from the next deploy.
 
 Every deploy creates or updates the tables and dataset first (`vercel-build` in `package.json`).
 
@@ -46,7 +51,7 @@ Every call creates a new user with that profile and returns `{"token": "...", "e
 
 ## Connect an AI assistant (MCP)
 
-The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorization: Bearer <token>`. Use a test token from above, or log in and create your own on the profile page.
+The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorization: Bearer <token>`. Use a test token from above, or log in and open `/connect`. That page makes a token and builds the finished settings file for Claude Desktop or Cursor, keeping whatever is already in yours.
 
 **Cursor** (`~/.cursor/mcp.json`):
 
@@ -114,15 +119,41 @@ These are in code. An agent that ignores its prompt still cannot break them.
 
 One limit: code can prove that a preview was made, but not that a human read it. An agent could answer yes by itself, so the server also tells agents to wait for the user.
 
+## The web app
+
+| Page | What it is for |
+| --- | --- |
+| `/chat` | Genie. Search results, the bill and the order show up as cards you can tap |
+| `/restaurants`, `/restaurants/:id` | Browse open restaurants, and search or filter a menu. Dishes you cannot have are set apart, with the reason |
+| `/orders` | Follow an order live on a drawn demo map, cancel it, rate it once it is delivered, or order an old one again |
+| `/connect` | Copy and paste setup for Claude Desktop, Cursor, Claude Code and other MCP apps |
+| `/profile` | Diet, allergies, address and budget |
+
+The cart is the same one everywhere, and checking out by hand uses the same preview, confirmation id and second confirmation as Genie. So the app still takes orders when Gemini is not available.
+
+The chat opens with ideas for the time of day in India, limited to dishes that are open and safe for you. A dish you have ordered at least twice comes first, as your usual.
+
+**Try the demo** on the home page needs no account. Each visitor gets a fresh user of their own: vegetarian, allergic to peanut, in Bengaluru. To protect the model's daily limit, guests can send 30 Genie messages each and 100 all together in 24 hours (`GUEST_MESSAGES_PER_DAY`), and one address can start 30 demos. Accounts have no such limit, and menus and checkout work for guests even after it.
+
+A menu row that differs only in size shows as one dish with choices. This happens on the page only. The API and the MCP tools return the dataset's rows as they are.
+
+The delivery map is a drawing, and the page says so. The dataset has no streets or riders, so the rider moves along made-up streets by the same clock as the order status. It needs no map service or key.
+
+Checkout asks how to pay (UPI, card or cash), marked as a demo. It only saves the choice, never payment details, and no money moves. Orders from Genie and other assistants are saved as cash on delivery. The bill shows delivery and taxes as ₹0, so the total is always the price of the food. Your own stars on an order are kept apart from the dataset's restaurant ratings, so they never change a search.
+
+The chat and `/restaurants` start with ideas for the time of day in India: breakfast, lunch, an evening snack, dinner or a late bite.
+
+The dataset has no photos, so every dish is drawn in code (`src/components/art/dish-art.tsx`).
+
 ## Genie, the web chat
 
-Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat.
+Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.
 
 - **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
 - **Ask or act.** It acts when it knows what kind of food you want. It asks one short question when it does not ("something nice"), or when a reference points to nothing ("make it two" with an empty cart).
 - **Hindi and Hinglish.** Genie answers in the language of your latest message, even when you switch in the middle of a chat: "kuch teekha 300 ke andar", or "मुझे कुछ तीखा चाहिए".
-- **Voice.** Press Speak, choose English or Hindi / Hinglish, and say what you want. Genie reads its reply aloud. A spoken order still needs a preview and a yes. Browsers that can turn speech into text do it themselves. In the others, Genie records until you press Done, up to 20 seconds, and Gemini writes down the words. Recordings are not saved. Some browsers, such as Chrome, send the audio to their own service.
+- **Voice.** Press the microphone, choose English or Hindi / Hinglish, and say what you want. Genie reads its reply aloud. A spoken order still needs a preview and a yes. Browsers that can turn speech into text do it themselves. In the others, Genie records until you press Done, up to 20 seconds, and Gemini writes down the words. Recordings are not saved. Some browsers, such as Chrome, send the audio to their own service.
 - **Model.** `gemini-3.5-flash-lite` by default. Set `GENIE_MODEL` to change it.
 - **Backups.** When Gemini fails or reaches its limit, Genie goes on with a model from [OpenRouter](https://openrouter.ai), and then one from [Ollama's cloud](https://ollama.com). Set `OPENROUTER_API_KEY` and `OLLAMA_API_KEY` to turn them on. Without a key, that backup is skipped. The tools, rules and confirmations are the same for every model. Checked on 23 Dec 2026 with Gemini's daily limit really used up: OpenRouter took over in the chat. On its own, `nvidia/nemotron-3.5-super-vl:free` passed 3 of 4 evals with no rule broken. The miss was #6, where it said a restaurant that does not exist was "not open". Ollama's cloud needs paid credit, so it has only been tested with stand-ins.
 
@@ -227,6 +258,7 @@ Not run in full yet.
 | Endpoint | What it does |
 | --- | --- |
 | `POST /api/auth/signup` | Create an account from `name`, `email`, `password`, and log in |
+| `POST /api/auth/demo` | Start a session as a new guest |
 | `POST /api/auth/login`, `POST /api/auth/logout` | Start or end a session |
 | `GET /api/profile`, `PUT /api/profile` | Read or save diet, allergens, city, address and budget |
 | `POST /api/eval/token` | Create a test user and token |
@@ -238,7 +270,8 @@ Not run in full yet.
 | `POST /api/transcribe` | Turn a short WAV recording into text |
 | `POST /api/mcp-token` | Create your MCP token. This cancels your old one |
 | `POST /api/orders` | Place the order with that `confirmation_id` |
-| `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one |
+| `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one. The list takes `?include=extras` for the demo payment and your rating |
+| `PUT /api/orders/:id/rating` | `{"stars": 1 to 5}`, once the order is delivered |
 | `POST /api/orders/:id/cancel` | Cancel before cooking starts |
 
 Search filters: `query`, `cuisine`, `diet`, `exclude_allergens` (comma-separated), `max_price` (per dish), `min_rating` (restaurant), `max_eta_minutes`, `min_spice`, `max_spice`, `sort` (`rating`, `price` or `eta`) and `limit`. A misspelled filter is an error.
@@ -270,4 +303,5 @@ Errors look like `{"error": {"code": "...", "message": "..."}}`.
 - `src/genie`: the chat agent
 - `evals`: the eval script and its checks
 - `src/app`: pages and API routes
+- `src/components`: the web app's interface and the drawn dishes
 - `data`: the contest dataset, unchanged
