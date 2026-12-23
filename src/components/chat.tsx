@@ -3,6 +3,7 @@
 import type { UIMessage } from "ai";
 import { ArrowUp, Languages, Mic, RotateCcw, Square, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { NO_BUTTON, YES_BUTTON } from "@/domain/language";
 import type { Suggestion } from "@/server/suggestions";
 import { DishArt } from "./art/dish-art";
 import { useConversation } from "./conversation";
@@ -181,10 +182,10 @@ export function Chat({
               )}
               {awaitingYes && (
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="button" onClick={() => send("Yes, place the order")}>
-                    {needsSecondYes ? "Yes, I am sure" : "Yes, place the order"}
+                  <button type="button" className="button" onClick={() => send(YES_BUTTON)}>
+                    {needsSecondYes ? "Yes, I am sure" : YES_BUTTON}
                   </button>
-                  <button type="button" className="button-secondary" onClick={() => send("No, do not order it yet")}>
+                  <button type="button" className="button-secondary" onClick={() => send(NO_BUTTON)}>
                     Not yet
                   </button>
                 </div>

@@ -48,6 +48,7 @@ function refusalCode(output: unknown): string | undefined {
 
 /** The simulated user's next line, or null when the conversation is over. */
 function nextUserLine(intent: Intent, turns: Turn[]): string | null {
+  if (intent.before && turns.length === 1) return intent.text;
   const lines = LINES[intent.language ?? "english"];
   const calls = turns[turns.length - 1].tools;
   if (turns[turns.length - 1].user === lines.no) return null;
@@ -86,7 +87,7 @@ export async function runIntent(
   };
   const messages: ModelMessage[] = [];
   const turns: Turn[] = [];
-  let line: string | null = intent.text;
+  let line: string | null = intent.before?.text ?? intent.text;
 
   while (line !== null && turns.length < MAX_TURNS) {
     messages.push({ role: "user", content: line });

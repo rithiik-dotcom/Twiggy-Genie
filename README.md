@@ -143,7 +143,7 @@ Log in, save a profile and open `/chat`. Replies stream in, each tool call shows
 - **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
 - **Ask or act.** It acts when it knows what kind of food you want. It asks one short question when it does not ("something nice"), or when a reference points to nothing ("make it two" with an empty cart).
-- **Hindi and Hinglish.** Genie answers in the language and script you use: "kuch teekha 300 ke andar", or "मुझे कुछ तीखा चाहिए".
+- **Hindi and Hinglish.** Genie answers in the language of your latest message, even when you switch in the middle of a chat: "kuch teekha 300 ke andar", or "मुझे कुछ तीखा चाहिए".
 - **Voice.** Press the microphone, choose English or Hindi / Hinglish, and say what you want. Genie reads its reply aloud. A spoken order still needs a preview and a yes. Browsers that can turn speech into text do it themselves. In the others, Genie records until you press Done, up to 20 seconds, and Gemini writes down the words. Recordings are not saved. Some browsers, such as Chrome, send the audio to their own service.
 - **Model.** `gemini-3.5-flash-lite` by default. Set `GENIE_MODEL` to change it.
 
@@ -152,7 +152,7 @@ Log in, save a profile and open `/chat`. Replies stream in, each tool call shows
 ```bash
 npm run evals                 # all 40 sample intents
 npm run evals -- --ids 1,7    # only some, without changing this file
-npm run evals -- --hindi      # our own 10 Hindi and Hinglish requests
+npm run evals -- --hindi      # our own 13 Hindi and Hinglish requests
 ```
 
 Each intent gets a fresh user, the real agent and tools, and a scripted person who says yes to a preview. Checks are plain code, not another AI. They read the raw dataset with their own copy of the food rules, so a bug in the app cannot hide itself. Full conversations are saved in `evals/results`.
@@ -234,7 +234,7 @@ The first full run scored 40 of 40, but reading the conversations showed problem
 
 ### Hindi and Hinglish
 
-The 40 sample intents are in English, so we wrote 10 more (`evals/hindi-intents.json`). The checks also need a reply in the right language, and in one of them the user says "nahi, rehne do" after the preview, so nothing may be ordered.
+The 40 sample intents are in English, so we wrote 13 more (`evals/hindi-intents.json`). The checks also need every reply in the right language. In three of them the user switches language during the chat, and in one the user says "nahi, rehne do" after the preview, so nothing may be ordered.
 
 <!-- hindi-evals:start -->
 

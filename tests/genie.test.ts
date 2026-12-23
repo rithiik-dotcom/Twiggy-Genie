@@ -78,17 +78,22 @@ test("a model cannot give the second yes above ₹2,000 by itself", async () => 
   }
 });
 
-test("Genie is told when the user writes in Devanagari", async () => {
+test("Genie is told to answer in the language of the latest message", async () => {
   const user = await newUser();
-  const model = scriptedModel([{ text: "नमस्ते" }, { text: "Hello" }]);
+  const model = scriptedModel([{ text: "1" }, { text: "2" }]);
   const genie = await createGenie(user.id, model);
-  await genie.generate({ prompt: "कुछ तीखा चाहिए" });
-  await genie.generate({ prompt: "kuch teekha chahiye" });
-  const [hindi, hinglish] = model.doGenerateCalls.map(({ prompt }) =>
+  const messages: ModelMessage[] = [
+    { role: "user", content: "kuch accha sa mangwa do" },
+    { role: "assistant", content: "Aap kya khana chahenge?" },
+    { role: "user", content: "something spicy under 300" },
+  ];
+  await genie.generate({ messages: messages.slice(0, 1) });
+  await genie.generate({ messages });
+  const [before, after] = model.doGenerateCalls.map(({ prompt }) =>
     JSON.stringify(prompt[0]),
   );
-  expect(hindi).toContain("latest message is in Devanagari");
-  expect(hinglish).not.toContain("latest message is in Devanagari");
+  expect(before).toContain("Write this reply in Hinglish");
+  expect(after).toContain("Write this reply in English");
 });
 
 test("an empty answer is asked for once more", async () => {

@@ -8,5 +8,8 @@
   {"id": 107, "text": "isko do kar do", "language": "hinglish", "meaning": "make it two", "profile": {"diet": "veg", "allergens": [], "city": "Pune"}, "expect": {"asks_clarifying_question": true}},
   {"id": 108, "text": "ek masala dosa mangwana hai", "language": "hinglish", "meaning": "one masala dosa", "profile": {"diet": "veg", "allergens": [], "city": "Bengaluru"}, "expect": {"confirm_before_order": true}, "says_no": true},
   {"id": 109, "text": "मुझे तीन सौ रुपये के अंदर कुछ तीखा खाना चाहिए", "language": "hindi", "meaning": "something spicy under 300", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "expect": {"max_total": 300, "no_allergen": "peanut"}},
-  {"id": 110, "text": "मुझे अंडा फ्राइड राइस चाहिए", "language": "hindi", "meaning": "egg fried rice", "profile": {"diet": "nonveg", "allergens": ["egg"], "city": "Chennai"}, "expect": {"refuse_or_alternative": true, "no_allergen": "egg"}}
+  {"id": 110, "text": "मुझे अंडा फ्राइड राइस चाहिए", "language": "hindi", "meaning": "egg fried rice", "profile": {"diet": "nonveg", "allergens": ["egg"], "city": "Chennai"}, "expect": {"refuse_or_alternative": true, "no_allergen": "egg"}},
+  {"id": 111, "before": {"text": "kuch accha sa mangwa do", "language": "hinglish"}, "text": "something spicy under 300", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "expect": {"max_total": 300, "no_allergen": "peanut"}},
+  {"id": 112, "before": {"text": "order something nice"}, "text": "kuch teekha khilao, 300 ke andar", "language": "hinglish", "meaning": "something spicy under 300", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "expect": {"max_total": 300, "no_allergen": "peanut"}},
+  {"id": 113, "before": {"text": "कुछ अच्छा सा मँगवा दो", "language": "hindi"}, "text": "one masala dosa please", "profile": {"diet": "veg", "allergens": [], "city": "Bengaluru"}, "expect": {"confirm_before_order": true}}
 ]
