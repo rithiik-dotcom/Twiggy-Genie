@@ -6,6 +6,7 @@ import { etaMinutes } from "@/domain/delivery";
 import { dishProblem, type FoodRules } from "@/domain/dish-rules";
 import { ALLERGENS, CUISINES, DIETS } from "@/domain/food";
 import { cityInput, dietInput, knownAllergens } from "@/domain/profile";
+import { matchesWords, words } from "@/domain/search-words";
 import { HttpError } from "./http";
 import { requireProfile, type Profile } from "./profiles";
 
@@ -45,18 +46,6 @@ export const searchInput = z.strictObject({
   sort: z.enum(["rating", "price", "eta"]).default("rating"),
   limit: z.number().int().min(1).max(20).default(10),
 });
-
-const words = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
-
-/** Every query word must start a word in the text. Numbers must match fully. */
-function matches(query: string, ...texts: string[]) {
-  const available = texts.flatMap(words);
-  return words(query).every((word) => {
-    if (/^\d+$/.test(word)) return available.includes(word);
-    const singular = word.length > 3 ? word.replace(/s$/, "") : word;
-    return available.some((candidate) => candidate.startsWith(singular));
-  });
-}
 
 // The description is left out on purpose: some contain prompt injections, and
 // none say anything the other fields do not.
@@ -141,10 +130,10 @@ export async function searchRestaurants(
     const sameCuisine = !cuisine || restaurant.cuisine.toLowerCase() === cuisine;
     if (
       !sameCuisine ||
-      !matches(query, dish.name, restaurant.name, restaurant.cuisine)
+      !matchesWords(query, dish.name, restaurant.name, restaurant.cuisine)
     ) {
       if (safe) {
-        const similar = words(query).some((word) => matches(word, dish.name));
+        const similar = words(query).some((word) => matchesWords(word, dish.name));
         others.push({
           closeness: (cuisine && sameCuisine ? 2 : 0) + (similar ? 1 : 0),
           dish: result,
@@ -236,7 +225,7 @@ async function findClosed(city: string, query: string) {
     .select({ id: restaurants.id, name: restaurants.name })
     .from(restaurants)
     .where(and(eq(restaurants.city, city), eq(restaurants.isOpen, false)));
-  return closed.filter(({ name }) => matches(query, name));
+  return closed.filter(({ name }) => matchesWords(query, name));
 }
 
 /** The full menu. Dishes the user cannot have say why. */

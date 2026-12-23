@@ -1,12 +1,19 @@
 "use client";
 
 import { Minus, Plus } from "lucide-react";
+import { useState } from "react";
 import { useShop } from "./shop";
 
 /** "Add" until the dish is in the cart, then a stepper. */
 export function Quantity({ dishId, name }: { dishId: string; name: string }) {
   const { cart, pending, add, setQuantity } = useShop();
   const quantity = cart?.items.find((item) => item.dish_id === dishId)?.quantity ?? 0;
+  /** Only a tap here animates, not a cart that has just loaded. */
+  const [tapped, setTapped] = useState(false);
+  const change = (to: number) => {
+    setTapped(true);
+    void (quantity === 0 ? add(dishId) : setQuantity(dishId, to));
+  };
   const busy = pending.has(dishId);
 
   if (quantity === 0) {
@@ -14,7 +21,7 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
       <button
         type="button"
         disabled={busy}
-        onClick={() => add(dishId)}
+        onClick={() => change(1)}
         aria-label={`Add ${name} to cart`}
         className="inline-flex h-11 w-28 items-center justify-center gap-1 rounded-xl border border-chilli/50 bg-white pt-0.5 font-bold text-chilli transition-colors hover:bg-chilli hover:text-white disabled:opacity-55"
       >
@@ -23,21 +30,23 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
     );
   }
   return (
-    <div className="inline-flex h-11 w-28 shrink-0 items-center rounded-xl bg-chilli font-bold text-white">
+    <div className={`inline-flex h-11 w-28 shrink-0 items-center rounded-xl bg-chilli font-bold text-white ${tapped ? "animate-pop" : ""}`}>
       <button
         type="button"
         disabled={busy}
-        onClick={() => setQuantity(dishId, quantity - 1)}
+        onClick={() => change(quantity - 1)}
         aria-label={quantity === 1 ? `Remove ${name}` : `One less ${name}`}
         className="grid h-full flex-1 place-items-center rounded-l-xl hover:bg-chilli-dark disabled:opacity-55"
       >
         <Minus className="size-4" />
       </button>
-      <span className="min-w-6 pt-0.5 text-center" aria-live="polite">{quantity}</span>
+      <span className="min-w-6 pt-0.5 text-center" aria-live="polite">
+        <span key={quantity} className={`block ${tapped ? "animate-pop" : ""}`}>{quantity}</span>
+      </span>
       <button
         type="button"
         disabled={busy}
-        onClick={() => setQuantity(dishId, quantity + 1)}
+        onClick={() => change(quantity + 1)}
         aria-label={`One more ${name}`}
         className="grid h-full flex-1 place-items-center rounded-r-xl hover:bg-chilli-dark disabled:opacity-55"
       >

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { withAsk } from "@/domain/ask";
 import { DishArt } from "./art/dish-art";
+import { DeliveryMap } from "./delivery-map";
 import { CancelOrder, OrderProgress } from "./order-progress";
 import { isActive, useShop, type Order } from "./shop";
 
@@ -17,7 +18,7 @@ const when = new Intl.DateTimeFormat("en-IN", {
 const itemText = ({ items }: Order) =>
   items.map((item) => `${item.quantity} ${item.name}`).join(", ");
 
-export function OrderList() {
+export function OrderList({ speed }: { speed: number }) {
   const { orders, failed, refresh } = useShop();
 
   if (!orders) {
@@ -54,6 +55,7 @@ export function OrderList() {
       {active.map((order) => (
         <section key={order.order_id} className="card mt-6 p-5 shadow-card sm:p-7">
           <OrderProgress order={order} detailed />
+          <DeliveryMap order={order} speed={speed} />
           <div className="mt-6 border-t border-line pt-4 leading-snug">
             <p className="font-bold">
               {order.restaurant.name}, ₹{order.total}

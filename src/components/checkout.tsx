@@ -1,7 +1,9 @@
 "use client";
 
+import { Check } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { previewOrder } from "@/server/orders";
 import { call } from "./api";
 import { Bill } from "./bill";
@@ -9,10 +11,14 @@ import { Dialog } from "./dialog";
 import { useShop, type Order } from "./shop";
 
 type Preview = Awaited<ReturnType<typeof previewOrder>>;
+/** Long enough to see that it worked, before the page changes. */
+const CELEBRATE_MS = 1800;
+
 type Step =
   | { name: "checking" }
   | { name: "review"; preview: Preview; id: string }
   | { name: "second-yes"; preview: Preview; id: string }
+  | { name: "placed"; restaurant: string }
   | { name: "stopped"; message: string };
 
 /** The same preview, confirm and second confirm that the MCP tools use. */
@@ -46,14 +52,20 @@ export function useCheckout() {
     setBusy(false);
     if (mine !== attempt.current) return;
     if (!error) {
-      setStep(null);
-      router.push("/orders");
+      setStep({ name: "placed", restaurant: preview.restaurant?.name ?? "The restaurant" });
     } else if (error.code === "second_confirmation_required" && error.confirmation_id) {
       setStep({ name: "second-yes", preview, id: error.confirmation_id });
     } else {
       setStep({ name: "stopped", message: error.message });
     }
   }
+
+  const placed = step?.name === "placed";
+  useEffect(() => {
+    if (!placed) return;
+    const timer = setTimeout(() => router.push("/orders"), CELEBRATE_MS);
+    return () => clearTimeout(timer);
+  }, [placed, router]);
 
   function close() {
     attempt.current += 1;
@@ -62,6 +74,8 @@ export function useCheckout() {
 
   return { step, busy, start, place, close };
 }
+
+const BURST = Array.from({ length: 12 }, (_, i) => ["bg-turmeric", "bg-chilli", "bg-leaf"][i % 3]);
 
 export function Checkout({ step, busy, start, place, close }: ReturnType<typeof useCheckout>) {
   if (!step) return null;
@@ -83,6 +97,33 @@ export function Checkout({ step, busy, start, place, close }: ReturnType<typeof 
         <button type="button" className="button mt-6 w-full" onClick={start}>
           Check the order again
         </button>
+      </Dialog>
+    );
+  }
+  if (step.name === "placed") {
+    return (
+      <Dialog title="Order placed" onClose={close}>
+        <div className="flex flex-col items-center pt-6 pb-2 text-center">
+          <div className="relative grid size-20 place-items-center">
+            {BURST.map((colour, i) => (
+              <span
+                key={i}
+                aria-hidden="true"
+                className="absolute"
+                style={{ transform: `rotate(${(i * 360) / BURST.length}deg) translateY(-1.5rem)` }}
+              >
+                <span className={`block h-3 w-1.5 animate-burst rounded-full ${colour}`} />
+              </span>
+            ))}
+            <span className="relative grid size-20 animate-pop place-items-center rounded-full bg-leaf text-white">
+              <Check className="size-10" strokeWidth={3} aria-hidden="true" />
+            </span>
+          </div>
+          <p className="mt-6" role="status">{step.restaurant} has your order.</p>
+          <Link href="/orders" className="button mt-5 w-full">
+            Track your order
+          </Link>
+        </div>
       </Dialog>
     );
   }

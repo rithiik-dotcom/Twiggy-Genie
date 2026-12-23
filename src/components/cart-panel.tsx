@@ -16,7 +16,7 @@ function CartLines({ cart, onCheckout }: { cart: Cart; onCheckout: () => void })
     <>
       <ul className="divide-y divide-line">
         {cart.items.map((item) => (
-          <li key={item.dish_id} className="py-3">
+          <li key={item.dish_id} className="animate-rise py-3">
             <div className="flex items-center gap-3">
               <DishArt name={item.name} className="size-14 shrink-0 rounded-xl" />
               <div className="min-w-0 flex-1 text-base leading-snug">
@@ -36,7 +36,9 @@ function CartLines({ cart, onCheckout }: { cart: Cart; onCheckout: () => void })
       ))}
       <div className="flex items-end justify-between border-t border-line pt-3">
         <span className="text-base text-muted">Arrives in about {cart.eta_minutes} min</span>
-        <span className="text-2xl leading-none font-bold tabular-nums">₹{cart.total}</span>
+        <span key={cart.total} className="animate-pop text-2xl leading-none font-bold tabular-nums">
+          ₹{cart.total}
+        </span>
       </div>
       <button type="button" className="button mt-4 w-full" disabled={blocked} onClick={onCheckout}>
         {blocked ? "Remove the dish you cannot have" : "Check out"}
@@ -53,6 +55,7 @@ export function CartPanel() {
 
   const active = orders?.filter(isActive) ?? [];
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
+  const wide = count > 0 || active.length > 0 || failed;
   const startCheckout = () => {
     setOpen(false);
     void checkout.start();
@@ -62,47 +65,46 @@ export function CartPanel() {
     <>
       <aside
         aria-label="Cart and orders"
-        className="hidden w-[23rem] shrink-0 overflow-y-auto border-l border-line bg-surface p-4 lg:block"
+        className={`hidden shrink-0 overflow-x-hidden overflow-y-auto border-l border-line bg-surface transition-[width] duration-300 ease-out lg:block ${wide ? "w-[23rem]" : "w-28"}`}
       >
-        <section className="card p-4">
-          <h2 className="text-xl">Your cart</h2>
-          {cart?.restaurant ? (
-            <>
-              <Link href={`/restaurants/${cart.restaurant.id}`} className="text-base text-muted underline-offset-2 hover:underline">
-                {cart.restaurant.name}
-              </Link>
-              <CartLines cart={cart} onCheckout={startCheckout} />
-            </>
-          ) : cart ? (
-            <div className="py-6 text-center">
-              <ShoppingBag className="mx-auto size-9 text-ink/30" strokeWidth={1.5} aria-hidden="true" />
-              <p className="mt-3 font-semibold">Nothing here yet</p>
-              <p className="text-base text-muted">Ask Genie, or add a dish from a menu.</p>
-            </div>
-          ) : failed ? (
-            <div className="py-4 text-base">
-              <p>Your cart did not load.</p>
-              <button type="button" className="button-quiet" onClick={() => void refresh()}>
-                Try again
-              </button>
-            </div>
-          ) : (
-            <div className="mt-3 space-y-3" role="status" aria-label="Loading your cart">
-              <div className="skeleton h-14" />
-              <div className="skeleton h-14" />
-            </div>
-          )}
-        </section>
+        {/* The content keeps its width, so nothing wraps while the panel opens. */}
+        <div className={wide ? "w-[calc(23rem-1px)] p-4" : "px-2 py-6 text-center"}>
+          <section className={wide ? "card p-4" : ""}>
+            <h2 className={wide ? "text-xl" : "sr-only"}>Your cart</h2>
+            {cart?.restaurant ? (
+              <>
+                <Link href={`/restaurants/${cart.restaurant.id}`} className="text-base text-muted underline-offset-2 hover:underline">
+                  {cart.restaurant.name}
+                </Link>
+                <CartLines cart={cart} onCheckout={startCheckout} />
+              </>
+            ) : cart ? (
+              <div className={wide ? "mt-1 flex items-center gap-2 text-base text-muted" : "text-base leading-snug text-muted"}>
+                <ShoppingBag className={wide ? "size-5" : "mx-auto mb-2 size-7"} strokeWidth={1.5} aria-hidden="true" />
+                Your cart is empty
+              </div>
+            ) : failed ? (
+              <div className="py-4 text-base">
+                <p>Your cart did not load.</p>
+                <button type="button" className="button-quiet" onClick={() => void refresh()}>
+                  Try again
+                </button>
+              </div>
+            ) : (
+              <div className="skeleton mx-auto size-12" role="status" aria-label="Loading your cart" />
+            )}
+          </section>
 
-        {active.map((order) => (
-          <Link key={order.order_id} href="/orders" className="card mt-4 block p-4 hover:border-ink/40">
-            <OrderProgress order={order} />
-            <p className="mt-3 flex items-center justify-between text-base text-muted">
-              {order.restaurant.name}, ₹{order.total}
-              <ChevronRight className="size-5" aria-hidden="true" />
-            </p>
-          </Link>
-        ))}
+          {active.map((order) => (
+            <Link key={order.order_id} href="/orders" className="card mt-4 block p-4 hover:border-ink/40">
+              <OrderProgress order={order} />
+              <p className="mt-3 flex items-center justify-between text-base text-muted">
+                {order.restaurant.name}, ₹{order.total}
+                <ChevronRight className="size-5" aria-hidden="true" />
+              </p>
+            </Link>
+          ))}
+        </div>
       </aside>
 
       {(count > 0 || active.length > 0) && (
@@ -118,7 +120,7 @@ export function CartPanel() {
           ))}
           {cart && count > 0 && (
             <button type="button" className="button w-full justify-between" onClick={() => setOpen(true)}>
-              <span>
+              <span key={count} className="animate-pop">
                 {count} {count === 1 ? "item" : "items"}, ₹{cart.total}
               </span>
               <span className="flex items-center gap-1">

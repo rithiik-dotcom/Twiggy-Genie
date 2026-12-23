@@ -1,7 +1,9 @@
 "use client";
 
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { groupBySize } from "@/domain/dish-name";
+import { filterMenu, usefulFilters, type QuickFilter } from "@/domain/menu-filter";
 import type { getMenu } from "@/server/catalogue";
 import { DishArt } from "./art/dish-art";
 import { Dialog } from "./dialog";
@@ -109,13 +111,90 @@ function DishRow({ group, canOrder }: { group: Group; canOrder: boolean }) {
   );
 }
 
+const count = (dishes: Dish[]) => {
+  const { length } = groupBySize(dishes);
+  return `${length} ${length === 1 ? "dish" : "dishes"}`;
+};
+
 /** Dishes that come in several sizes show once, with the sizes behind a tap. */
-export function MenuList({ dishes, canOrder }: { dishes: Dish[]; canOrder: boolean }) {
+function DishList({ dishes, canOrder }: { dishes: Dish[]; canOrder: boolean }) {
   return (
     <ul className="xl:grid xl:grid-cols-2 xl:gap-x-10">
       {groupBySize(dishes).map((group) => (
         <DishRow key={group.base} group={group} canOrder={canOrder} />
       ))}
     </ul>
+  );
+}
+
+/** A whole menu with its search. Dishes the user cannot have come last. */
+export function Menu({ dishes, canOrder }: { dishes: Dish[]; canOrder: boolean }) {
+  const [query, setQuery] = useState("");
+  const [filters, setFilters] = useState<ReadonlySet<QuickFilter>>(new Set());
+  const forYou = dishes.filter((dish) => !dish.not_for_you);
+  const shown = filterMenu(dishes, query, filters);
+  const yours = shown.filter((dish) => !dish.not_for_you);
+  const others = shown.filter((dish) => dish.not_for_you);
+  const searching = query.trim() !== "" || filters.size > 0;
+
+  function toggle(name: QuickFilter) {
+    const next = new Set(filters);
+    if (!next.delete(name)) next.add(name);
+    setFilters(next);
+  }
+
+  return (
+    <>
+      <div className="mt-6" role="search">
+        <div className="relative">
+          <Search className="pointer-events-none absolute top-3 left-4 size-5 text-muted" aria-hidden="true" />
+          <input
+            type="search"
+            className="field mt-0 pl-12"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            maxLength={100}
+            aria-label="Search this menu"
+            placeholder="Search this menu"
+          />
+        </div>
+        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:flex-wrap lg:px-0" role="group" aria-label="Quick filters">
+          {usefulFilters(forYou).map((name) => (
+            <label key={name} className="choice relative shrink-0">
+              <input type="checkbox" className="sr-only" checked={filters.has(name)} onChange={() => toggle(name)} />
+              {name}
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <h2 className="mt-6 text-2xl" role="status">
+        {forYou.length === 0
+          ? "Nothing here fits your diet and allergies"
+          : yours.length > 0
+            ? `${searching ? `${groupBySize(yours).length} of ` : ""}${count(forYou)} you can eat`
+            : "No dish you can eat matches that"}
+      </h2>
+      {searching && yours.length === 0 && (
+        <button
+          type="button"
+          className="button-secondary mt-4"
+          onClick={() => {
+            setQuery("");
+            setFilters(new Set());
+          }}
+        >
+          Show the whole menu
+        </button>
+      )}
+      <DishList dishes={yours} canOrder={canOrder} />
+
+      {others.length > 0 && (
+        <details className="mt-8">
+          <summary className="min-h-11 text-lg font-bold">{count(others)} not for you</summary>
+          <DishList dishes={others} canOrder={canOrder} />
+        </details>
+      )}
+    </>
   );
 }

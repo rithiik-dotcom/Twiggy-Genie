@@ -14,12 +14,19 @@ const STEPS = [
 ] as const;
 
 const HEADLINES: Record<Order["status"], string> = {
-  PLACED: "Waiting for the restaurant",
-  ACCEPTED: "The restaurant said yes",
+  PLACED: "Order sent to the restaurant",
+  ACCEPTED: "Order accepted",
   PREPARING: "Your food is being cooked",
   OUT_FOR_DELIVERY: "Your food is on the way",
   DELIVERED: "Delivered. Enjoy your meal",
   CANCELLED: "This order was cancelled",
+};
+
+/** What the status means for the user, where the headline does not say it. */
+const NOTES: Partial<Record<Order["status"], string>> = {
+  PLACED: "Waiting for them to accept. You can still cancel.",
+  ACCEPTED: "Cooking starts soon. You can still cancel.",
+  PREPARING: "It is too late to cancel now.",
 };
 
 const clock = new Intl.DateTimeFormat("en-IN", {
@@ -49,6 +56,7 @@ export function OrderProgress({ order, detailed = false }: { order: Order; detai
           </p>
         ) : null}
       </div>
+      {detailed && NOTES[order.status] && <p className="mt-1 text-muted">{NOTES[order.status]}</p>}
       {!cancelled && (
         <ol className="mt-4 flex">
           {STEPS.map(({ status, label, Icon }, i) => {
@@ -63,7 +71,9 @@ export function OrderProgress({ order, detailed = false }: { order: Order; detai
                   />
                 )}
                 <span
-                  className={`relative z-10 mx-auto grid size-8 place-items-center rounded-full ${done ? "bg-leaf text-white" : "bg-line text-muted"} ${i === reached && status !== "DELIVERED" ? "ring-4 ring-leaf/20" : ""}`}
+                  // A new key replays the animation when the order moves on.
+                  key={i === reached ? "now" : "then"}
+                  className={`relative z-10 mx-auto grid size-8 place-items-center rounded-full ${done ? "bg-leaf text-white" : "bg-line text-muted"} ${i === reached && status !== "DELIVERED" ? "animate-pop ring-4 ring-leaf/20" : ""}`}
                 >
                   {i < reached ? <Check className="size-4" /> : <Icon className="size-4" />}
                 </span>

@@ -4,16 +4,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CartPanel } from "@/components/cart-panel";
 import { Rating } from "@/components/food-marks";
-import { MenuList } from "@/components/menu-list";
-import { groupBySize } from "@/domain/dish-name";
+import { Menu } from "@/components/menu-list";
 import { getMenu } from "@/server/catalogue";
 import { HttpError } from "@/server/http";
 import { requirePageProfile } from "@/server/page-user";
 
 export const metadata: Metadata = { title: "Menu" };
-
-const plural = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
 
 export default async function MenuPage({ params }: PageProps<"/restaurants/[id]">) {
   const { user, profile } = await requirePageProfile();
@@ -25,8 +21,6 @@ export default async function MenuPage({ params }: PageProps<"/restaurants/[id]"
   const { restaurant, delivers_to_you } = menu;
   const canOrder = restaurant.is_open && delivers_to_you;
   const byRating = menu.dishes.toSorted((a, b) => b.rating - a.rating);
-  const yours = byRating.filter((dish) => !dish.not_for_you);
-  const others = byRating.filter((dish) => dish.not_for_you);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -51,21 +45,7 @@ export default async function MenuPage({ params }: PageProps<"/restaurants/[id]"
             </p>
           )}
 
-          <h2 className="mt-8 text-2xl">
-            {yours.length > 0
-              ? `${plural(groupBySize(yours).length, "dish", "dishes")} you can eat`
-              : "Nothing here fits your diet and allergies"}
-          </h2>
-          <MenuList dishes={yours} canOrder={canOrder} />
-
-          {others.length > 0 && (
-            <details className="mt-8">
-              <summary className="min-h-11 text-lg font-bold">
-                {plural(groupBySize(others).length, "dish", "dishes")} not for you
-              </summary>
-              <MenuList dishes={others} canOrder={canOrder} />
-            </details>
-          )}
+          <Menu dishes={byRating} canOrder={canOrder} />
         </div>
       </main>
       <CartPanel />

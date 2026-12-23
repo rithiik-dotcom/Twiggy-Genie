@@ -38,7 +38,7 @@ const newId = (prefix: string) =>
   `${prefix}_${randomBytes(12).toString("base64url")}`;
 
 /** Simulated minutes per real minute. 5 delivers a 30 minute order in 6. */
-function simulatorSpeed() {
+export function simulatorSpeed() {
   return z.coerce.number().positive().parse(process.env.ORDER_SPEED || 5);
 }
 

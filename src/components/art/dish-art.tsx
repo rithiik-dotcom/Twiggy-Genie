@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { seeded, type Random } from "@/domain/seeded";
 
 /*
  * The dataset has no photos, so every dish is drawn, seen from above with the
@@ -7,19 +8,7 @@ import type { ReactNode } from "react";
  * browser.
  */
 
-type Random = () => number;
 type Point = [x: number, y: number];
-
-function seeded(seed: string | number): Random {
-  let state = 2166136261;
-  for (const char of String(seed)) {
-    state = Math.imul(state ^ char.charCodeAt(0), 16777619);
-  }
-  return () => {
-    state = Math.imul(state ^ (state >>> 15), 2246822519) + 1;
-    return ((state ^ (state >>> 13)) >>> 0) / 4294967296;
-  };
-}
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
