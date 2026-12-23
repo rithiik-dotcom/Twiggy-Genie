@@ -26,31 +26,40 @@ export const ALLERGENS = [
 ] as const;
 export type Allergen = (typeof ALLERGENS)[number];
 
-const ALLERGEN_ALIASES: Record<string, Allergen[]> = {
-  milk: ["dairy"],
-  lactose: ["dairy"],
-  eggs: ["egg"],
-  wheat: ["gluten"],
-  peanuts: ["peanut"],
-  groundnut: ["peanut"],
-  groundnuts: ["peanut"],
-  prawn: ["shellfish"],
-  prawns: ["shellfish"],
-  shrimp: ["shellfish"],
-  crab: ["shellfish"],
-  soya: ["soy"],
-  soybean: ["soy"],
-  tree_nuts: ["tree_nut"],
-  treenut: ["tree_nut"],
-  treenuts: ["tree_nut"],
-  cashew: ["tree_nut"],
-  cashews: ["tree_nut"],
-  almond: ["tree_nut"],
-  almonds: ["tree_nut"],
-  // "Nuts" is ambiguous, so take the safe reading and avoid both kinds.
-  nut: ["peanut", "tree_nut"],
-  nuts: ["peanut", "tree_nut"],
+/** Other words for each allergen, in the singular. */
+const ALLERGEN_WORDS: Record<Allergen, string[]> = {
+  dairy: ["milk", "lactose", "doodh", "ghee", "butter", "cheese", "paneer", "curd", "dahi", "cream", "yogurt", "yoghurt", "casein", "whey", "khoya"],
+  egg: ["anda", "albumin"],
+  gluten: ["wheat", "maida", "atta", "rava", "suji", "sooji", "semolina", "barley", "rye", "coeliac", "celiac"],
+  peanut: ["groundnut", "moongphali", "mungfali"],
+  shellfish: ["prawn", "shrimp", "crab", "lobster", "crustacean", "jhinga"],
+  soy: ["soya", "soybean", "tofu"],
+  tree_nut: ["treenut", "cashew", "kaju", "almond", "badam", "walnut", "akhrot", "pistachio", "pista", "hazelnut", "pecan"],
 };
+
+/** Words that cover more than one allergen, so take the safe reading. */
+const BROAD_WORDS: Record<string, string[]> = {
+  nut: ["peanut", "tree_nut"],
+  dry_fruit: ["tree_nut"],
+  seafood: ["shellfish", "fish"],
+  sea_food: ["shellfish", "fish"],
+  shell_fish: ["shellfish"],
+};
+
+const MEANINGS = new Map<string, string[]>([
+  ...ALLERGENS.map((name): [string, string[]] => [name, [name]]),
+  ...Object.entries(ALLERGEN_WORDS).flatMap(([name, others]) =>
+    others.map((word): [string, string[]] => [word, [name]]),
+  ),
+  ...Object.entries(BROAD_WORDS),
+]);
+
+/** "Peanut allergy", "dairy products" and "egg whites" name one thing each. */
+const FILLER =
+  /^(allerg(y|ies|ic|en)|intoleran(t|ce)|sensitiv(e|ity)|products?|free|sauce|whites?|yolks?|oil|to|no|and|or|all|any)$/;
+
+export const singular = (word: string) =>
+  word.length > 3 ? word.replace(/s$/, "") : word;
 
 /**
  * Maps free-form allergen names onto the names dishes use. Names we have no
@@ -63,13 +72,22 @@ export function normalizeAllergens(input: string[]): {
   const known = new Set<Allergen>();
   const unknown = new Set<string>();
   for (const raw of input) {
-    const key = raw.trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (!key) continue;
-    const exact = ALLERGENS.find((allergen) => allergen === key);
-    if (exact) known.add(exact);
-    else if (Object.hasOwn(ALLERGEN_ALIASES, key))
-      ALLERGEN_ALIASES[key].forEach((allergen) => known.add(allergen));
-    else unknown.add(key);
+    const all = raw.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+    const useful = all.filter((word) => !FILLER.test(word)).map(singular);
+    const words = useful.length > 0 ? useful : all;
+    if (words.length === 0) continue;
+    const phrase = words.join("_");
+    // "Fish and eggs" is two things. "Black pepper" is one that we do not know.
+    const names =
+      MEANINGS.get(phrase) ??
+      (words.some((word) => MEANINGS.has(word))
+        ? words.flatMap((word) => MEANINGS.get(word) ?? [word])
+        : [phrase]);
+    for (const name of names) {
+      const allergen = ALLERGENS.find((candidate) => candidate === name);
+      if (allergen) known.add(allergen);
+      else unknown.add(name);
+    }
   }
   return { known: [...known].sort(), unknown: [...unknown].sort() };
 }

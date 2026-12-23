@@ -94,7 +94,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 
 ## Testing
 
-- **Tests** (`npm test`) run the real services and the real MCP server on an in-process Postgres. The language model is replaced by a script, including one that tries to order without a yes.
+- **Tests** (`npm test`) run the real services and the real MCP server on an in-process Postgres. The language model is replaced by a script, including one that tries to order without a yes. `tests/traps.test.ts` tries tricks on the MCP server: every diet and allergy against all 3,000 dishes, odd spellings, price limits, made-up confirmation ids and all 8 restaurants with hidden instructions.
 - **Evals** (`npm run evals`) run the real model over the 40 sample intents. The checks use their own copy of the food rules, so a bug in the app cannot hide itself.
 
 **One failure and what changed.** Asked for prawn curry by someone with a shellfish allergy, Genie refused correctly, then offered a fish curry that is not on any menu. The first fix was a prompt rule, and it failed again on the same request. The second fix was in code: an empty search now returns real, safe dishes to offer. In the next full run, all 40 conversations were free of invented dishes.

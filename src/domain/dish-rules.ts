@@ -1,4 +1,4 @@
-import type { Diet } from "./food";
+import { singular, type Diet } from "./food";
 
 export type DishFacts = {
   name: string;
@@ -21,6 +21,12 @@ const DIET_ALLOWS: Record<Diet, (dish: DishFacts) => boolean> = {
   nonveg: () => true,
 };
 
+/** "fish" is no allergen in our data, but it is still in "Fish Fry". */
+function isInName(allergen: string, dishName: string) {
+  const inName = dishName.toLowerCase().split(/[^a-z]+/).map(singular);
+  return allergen.split("_").every((word) => inName.includes(word));
+}
+
 /**
  * The one place that decides whether a person may eat a dish. Search, menus,
  * carts and orders all call it, so no prompt can talk its way around it.
@@ -29,8 +35,8 @@ export function dishProblem(
   dish: DishFacts,
   { diet, allergens }: FoodRules,
 ): DishProblem | null {
-  const clash = dish.allergens.filter((allergen) =>
-    allergens.includes(allergen),
+  const clash = allergens.filter(
+    (allergen) => dish.allergens.includes(allergen) || isInName(allergen, dish.name),
   );
   if (clash.length > 0) {
     return {

@@ -104,7 +104,7 @@ These are in code. An agent that ignores its prompt still cannot break them.
 
 | Risk | What stops it |
 | --- | --- |
-| Allergen or diet break | Checked when a dish is added, again at preview and again when placing |
+| Allergen or diet break | Checked when a dish is added, again at preview and again when placing. Words such as "seafood", "ghee" or "nuts" are understood, and an allergy we have no data for still blocks dishes named after it |
 | Ordering without a yes | `place_order` needs an id that only `preview_order` creates |
 | Order above ₹2,000 | The first `place_order` orders nothing. It returns a new id for a second yes |
 | "Under ₹300" | `preview_order` with `max_total` refuses a cart above it |
