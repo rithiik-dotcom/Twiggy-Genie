@@ -17,7 +17,7 @@ export const PROVIDERS = {
       name: "openrouter",
       baseURL: "https://openrouter.ai/api/v1",
       apiKey,
-    })(fromEnv("OPENROUTER_MODEL") ?? "nvidia/nemotron-3-ultra-550b-a55b:free");
+    })(fromEnv("OPENROUTER_MODEL") ?? "nvidia/nemotron-3.5-super-vl:free");
   },
   /** Ollama's hosted service. A laptop cannot be reached from a server. */
   ollama: () => {
