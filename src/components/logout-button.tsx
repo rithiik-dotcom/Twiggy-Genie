@@ -1,20 +1,29 @@
 "use client";
 
+import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { send } from "./api";
+import { useState } from "react";
+import { call } from "./api";
+import { useConversation } from "./conversation";
 
 export function LogoutButton() {
   const router = useRouter();
+  const { clear } = useConversation();
+  const [failed, setFailed] = useState(false);
 
   async function logOut() {
-    if (await send("POST", "/api/auth/logout")) return;
+    const { error } = await call("POST", "/api/auth/logout", {});
+    setFailed(Boolean(error));
+    if (error) return;
+    clear();
     router.push("/");
     router.refresh();
   }
 
   return (
-    <button type="button" className="text-sm underline" onClick={logOut}>
-      Log out
+    <button type="button" className="button-secondary" onClick={logOut}>
+      <LogOut className="size-4" aria-hidden="true" />
+      {failed ? "Try logging out again" : "Log out"}
     </button>
   );
 }

@@ -1,43 +1,63 @@
 "use client";
 
+import { Check, Copy } from "lucide-react";
 import { useState } from "react";
+import { call } from "./api";
 
-export function McpToken() {
+export function McpToken({ url }: { url: string }) {
   const [token, setToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
 
   async function create() {
-    setError(null);
+    const reply = await call<{ token: string }>("POST", "/api/mcp-token");
+    setError(reply.error?.message ?? null);
+    setCopied(null);
+    if (reply.data) setToken(reply.data.token);
+  }
+
+  async function copy(text: string) {
     try {
-      const response = await fetch("/api/mcp-token", { method: "POST" });
-      const data = await response.json();
-      if (response.ok) setToken(data.token);
-      else setError(data.error.message);
+      await navigator.clipboard.writeText(text);
+      setCopied(text);
     } catch {
-      setError("Could not create a token. Try again");
+      setError("Your browser did not allow copying. Select the text instead");
     }
   }
 
-  return (
-    <section className="mt-10 border-t border-stone-200 pt-6">
-      <h2 className="text-lg font-semibold">Order from your AI assistant</h2>
-      <p className="mt-1 text-sm text-stone-600">
-        Create a token and add it to an MCP app such as Cursor. It lasts 30
-        days. Creating a new one cancels the old one.
-      </p>
-      {token && (
-        <label className="mt-4 block text-sm font-medium">
-          Copy it now. It will not be shown again
+  const row = (label: string, value: string) => (
+    <div>
+      <label className="block font-semibold">
+        {label}
+        <span className="mt-1.5 flex gap-2">
           <input
-            className="field font-mono text-xs"
+            className="field mt-0 min-w-0 flex-1 font-mono text-base"
             readOnly
-            value={token}
+            value={value}
             onFocus={(event) => event.currentTarget.select()}
           />
-        </label>
-      )}
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-      <button type="button" className="button-secondary mt-4" onClick={create}>
+          <button type="button" className="button-secondary shrink-0" onClick={() => copy(value)}>
+            {copied === value ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+            {copied === value ? "Copied" : "Copy"}
+          </button>
+        </span>
+      </label>
+    </div>
+  );
+
+  return (
+    <section className="card p-5 sm:p-6">
+      <h2 className="text-2xl">Order from another assistant</h2>
+      <p className="mt-1 text-muted">
+        Add Twiggy to Claude, Cursor or any MCP app with this address and a
+        personal token. A token lasts 30 days, and a new one cancels the old one.
+      </p>
+      <div className="mt-5 space-y-4">
+        {row("Server address", url)}
+        {token && row("Your token. Copy it now, it is shown only once", token)}
+      </div>
+      {error && <p role="alert" className="mt-3 text-chilli">{error}.</p>}
+      <button type="button" className="button-secondary mt-5" onClick={create}>
         {token ? "Create another token" : "Create token"}
       </button>
     </section>

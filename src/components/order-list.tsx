@@ -1,0 +1,97 @@
+"use client";
+
+import Link from "next/link";
+import { withAsk } from "@/domain/ask";
+import { DishArt } from "./art/dish-art";
+import { CancelOrder, OrderProgress } from "./order-progress";
+import { isActive, useShop, type Order } from "./shop";
+
+const when = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+
+const itemText = ({ items }: Order) =>
+  items.map((item) => `${item.quantity} ${item.name}`).join(", ");
+
+export function OrderList() {
+  const { orders, failed, refresh } = useShop();
+
+  if (!orders) {
+    return failed ? (
+      <div className="mt-8">
+        <p>Your orders did not load.</p>
+        <button type="button" className="button-secondary mt-3" onClick={() => void refresh()}>
+          Try again
+        </button>
+      </div>
+    ) : (
+      <div className="mt-6 space-y-4" role="status" aria-label="Loading your orders">
+        <div className="skeleton h-56" />
+        <div className="skeleton h-24" />
+      </div>
+    );
+  }
+  if (orders.length === 0) {
+    return (
+      <div className="mt-8 flex flex-col items-center rounded-3xl bg-surface px-6 py-10 text-center">
+        <DishArt name="Veg Thali" className="size-36 rounded-full" />
+        <h2 className="mt-5 text-2xl">Your first order is one message away</h2>
+        <Link href="/chat" className="button mt-5">
+          Ask Genie
+        </Link>
+      </div>
+    );
+  }
+
+  const active = orders.filter(isActive);
+  const past = orders.filter((order) => !isActive(order));
+  return (
+    <>
+      {active.map((order) => (
+        <section key={order.order_id} className="card mt-6 p-5 shadow-card sm:p-7">
+          <OrderProgress order={order} detailed />
+          <div className="mt-6 border-t border-line pt-4 leading-snug">
+            <p className="font-bold">
+              {order.restaurant.name}, ₹{order.total}
+            </p>
+            <p className="mt-1">{itemText(order)}</p>
+            <p className="mt-1 text-base text-muted">To {order.address}</p>
+            <div className="mt-2">
+              <CancelOrder order={order} />
+            </div>
+          </div>
+        </section>
+      ))}
+      {past.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-2xl">Earlier</h2>
+          <ul className="mt-2 divide-y divide-line">
+            {past.map((order) => (
+              <li key={order.order_id} className="flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
+                <DishArt name={order.items[0].name} className="size-18 shrink-0 rounded-2xl" />
+                <div className="min-w-0 flex-1 leading-snug">
+                  <p className="font-bold">{order.restaurant.name}</p>
+                  <p className="text-base">{itemText(order)}</p>
+                  <p className="text-base text-muted">
+                    {order.status === "CANCELLED" ? "Cancelled" : "Delivered"}, ordered{" "}
+                    {when.format(new Date(order.timeline[0].at))}, ₹{order.total}
+                  </p>
+                </div>
+                <Link
+                  href={withAsk("/chat", `Order ${itemText(order)} from ${order.restaurant.name}`)}
+                  className="button-secondary shrink-0 max-sm:w-full"
+                >
+                  Order again
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

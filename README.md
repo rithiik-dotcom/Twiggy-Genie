@@ -114,15 +114,30 @@ These are in code. An agent that ignores its prompt still cannot break them.
 
 One limit: code can prove that a preview was made, but not that a human read it. An agent could answer yes by itself, so the server also tells agents to wait for the user.
 
+## The web app
+
+| Page | What it is for |
+| --- | --- |
+| `/chat` | Genie. Search results, the bill and the order show up as cards you can tap |
+| `/restaurants`, `/restaurants/:id` | Browse open restaurants and full menus. Dishes you cannot have are set apart, with the reason |
+| `/orders` | Follow an order live, cancel it, or order an old one again |
+| `/profile` | Diet, allergies, address, budget and your MCP token |
+
+The cart is the same one everywhere, and checking out by hand uses the same preview, confirmation id and second confirmation as Genie. So the app still takes orders when Gemini is not available.
+
+The chat opens with ideas for the time of day in India, limited to dishes that are open and safe for you. A dish you have ordered at least twice comes first, as your usual.
+
+The dataset has no photos, so every dish is drawn in code (`src/components/art/dish-art.tsx`).
+
 ## Genie, the web chat
 
-Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat.
+Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.
 
 - **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
 - **Ask or act.** It acts when it knows what kind of food you want. It asks one short question when it does not ("something nice"), or when a reference points to nothing ("make it two" with an empty cart).
 - **Hindi and Hinglish.** Genie answers in the language and script you use: "kuch teekha 300 ke andar", or "मुझे कुछ तीखा चाहिए".
-- **Voice.** Press Speak, choose English or Hindi / Hinglish, and say what you want. Genie reads its reply aloud. A spoken order still needs a preview and a yes. Browsers that can turn speech into text do it themselves. In the others, Genie records until you press Done, up to 20 seconds, and Gemini writes down the words. Recordings are not saved. Some browsers, such as Chrome, send the audio to their own service.
+- **Voice.** Press the microphone, choose English or Hindi / Hinglish, and say what you want. Genie reads its reply aloud. A spoken order still needs a preview and a yes. Browsers that can turn speech into text do it themselves. In the others, Genie records until you press Done, up to 20 seconds, and Gemini writes down the words. Recordings are not saved. Some browsers, such as Chrome, send the audio to their own service.
 - **Model.** `gemini-3.5-flash-lite` by default. Set `GENIE_MODEL` to change it.
 
 ## Evals
@@ -268,4 +283,5 @@ Errors look like `{"error": {"code": "...", "message": "..."}}`.
 - `src/genie`: the chat agent
 - `evals`: the eval script and its checks
 - `src/app`: pages and API routes
+- `src/components`: the web app's interface and the drawn dishes
 - `data`: the contest dataset, unchanged

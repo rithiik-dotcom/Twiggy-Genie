@@ -1,0 +1,29 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { CartPanel } from "@/components/cart-panel";
+import { Chat } from "@/components/chat";
+import { withAsk } from "@/domain/ask";
+import { getPageProfile, getPageUser } from "@/server/page-user";
+import { mealTime, suggestDishes } from "@/server/suggestions";
+
+export const metadata: Metadata = { title: "Genie" };
+
+export default async function ChatPage({ searchParams }: PageProps<"/chat">) {
+  const { ask } = await searchParams;
+  const user = await getPageUser();
+  if (!user) redirect("/login");
+  const profile = await getPageProfile(user.id);
+  if (!profile) redirect(withAsk("/profile", ask));
+
+  const now = new Date();
+  return (
+    <main className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <Chat
+        greeting={`${mealTime(now).greeting}, ${user.name.split(" ")[0]}`}
+        suggestions={await suggestDishes(user.id, profile, now)}
+        ask={typeof ask === "string" ? ask : ""}
+      />
+      <CartPanel />
+    </main>
+  );
+}

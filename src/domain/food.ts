@@ -1,6 +1,13 @@
 export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
 export type Diet = (typeof DIETS)[number];
 
+export const DIET_NAMES: Record<Diet, string> = {
+  veg: "Vegetarian",
+  jain: "Jain",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-vegetarian",
+};
+
 export const VEG_TYPES = ["veg", "egg", "nonveg"] as const;
 
 export const CUISINES = [

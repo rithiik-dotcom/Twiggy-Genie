@@ -1,24 +1,20 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
-import { DefaultChatTransport, type DynamicToolUIPart } from "ai";
+import type { UIMessage } from "ai";
+import { ArrowUp, Languages, Mic, RotateCcw, Square, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CartPanel } from "./cart-panel";
-import { ToolCall, toolData } from "./tool-call";
+import type { Suggestion } from "@/server/suggestions";
+import { DishArt } from "./art/dish-art";
+import { useConversation } from "./conversation";
+import { MessageCards } from "./message-cards";
+import { isTool, ToolTrace, toolResult } from "./tool-trace";
 import {
   speak,
-  stopSpeaking,
   useVoice,
   VOICE_LANGUAGES,
   type VoiceLanguage,
   type VoiceState,
 } from "./voice";
-
-const EXAMPLES = [
-  "Something spicy under ₹300 in 30 minutes",
-  "Mujhe kuch meetha chahiye",
-  "Chicken biryani for two",
-];
 
 const PLACEHOLDERS: Record<VoiceState, string> = {
   off: "Tell Genie what you want",
@@ -36,61 +32,115 @@ function errorText({ message }: Error) {
   }
 }
 
-const isTool = (part: { type: string }): part is DynamicToolUIPart =>
-  part.type === "dynamic-tool";
+function Message({ message, finished }: { message: UIMessage; finished: boolean }) {
+  if (message.role === "user") {
+    return (
+      <div className="ml-auto w-fit max-w-[85%] animate-rise rounded-2xl rounded-br-md bg-ink px-4 pt-2.5 pb-2 text-white">
+        {message.parts.map((part, i) =>
+          part.type === "text" ? <p key={i} className="whitespace-pre-wrap">{part.text}</p> : null,
+        )}
+      </div>
+    );
+  }
+  const calls = message.parts.filter(isTool);
+  const reply = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
+  return (
+    <div className="space-y-3">
+      {calls.length > 0 && (
+        <div>
+          {calls.map((part) => (
+            <ToolTrace key={part.toolCallId} part={part} />
+          ))}
+        </div>
+      )}
+      {message.parts.map((part, i) =>
+        part.type === "text" && part.text.trim() ? (
+          <p key={i} className="max-w-[36rem] leading-relaxed whitespace-pre-wrap">{part.text}</p>
+        ) : null,
+      )}
+      {finished && <MessageCards calls={calls} reply={reply} />}
+    </div>
+  );
+}
 
-export function Chat() {
-  /** Only a spoken message gets a spoken reply. */
-  const spoken = useRef(false);
-  const { messages, sendMessage, regenerate, status, stop, error } = useChat({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
-    onFinish: ({ message, isAbort, isError }) => {
-      if (!spoken.current || isAbort || isError) return;
-      const reply = message.parts
-        .map((part) => (part.type === "text" ? part.text : ""))
-        .join(" ");
-      if (reply.trim()) speak(reply);
-    },
-  });
+function Welcome({
+  greeting,
+  suggestions,
+  onPick,
+}: {
+  greeting: string;
+  suggestions: Suggestion[];
+  onPick: (ask: string) => void;
+}) {
+  return (
+    <div className="flex min-h-full flex-col justify-center py-6">
+      <h1 className="text-3xl leading-tight sm:text-4xl">
+        {greeting}.
+        <br />
+        What would you like to eat?
+      </h1>
+      <p className="mt-3 max-w-lg text-muted">
+        Say it your way, in English, Hindi or Hinglish. Genie shows you the bill
+        and waits for your yes before it orders.
+      </p>
+      <div className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {suggestions.map(({ dish, title, ask }) => (
+          <button
+            key={ask}
+            type="button"
+            onClick={() => onPick(ask)}
+            className="card group flex flex-col overflow-hidden text-left transition-colors hover:border-ink/50"
+          >
+            <DishArt name={dish} className="h-24 w-full sm:h-32" />
+            <span className="px-3 pt-3 pb-2.5 text-base leading-snug font-semibold">{title}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function Chat({
+  greeting,
+  suggestions,
+  ask,
+}: {
+  greeting: string;
+  suggestions: Suggestion[];
+  /** Text to start the box with, such as what was typed on the home page. */
+  ask: string;
+}) {
+  const { messages, status, busy, error, send, stop, clear, regenerate } = useConversation();
+  const [draft, setDraft] = useState(ask);
   const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
   const voice = useVoice((text) => send(text, true));
   const speaking = voice.state !== "off";
-  const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
-  const busy = status === "submitted" || status === "streaming";
 
-  useEffect(() => stopSpeaking, []);
   useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
+    if (messages.length > 0) end.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
-
-  const calls = messages.flatMap(({ parts }) => parts.filter(isTool));
-  const finishedCalls = calls.filter((call) => toolData(call)).length;
 
   // Offer a one-tap yes while the last reply ends on an unanswered preview.
   const lastMessage = messages.at(-1);
   const lastCall =
-    lastMessage?.role === "assistant"
-      ? lastMessage.parts.findLast(isTool)
-      : undefined;
-  const lastResult = lastCall && toolData(lastCall);
+    lastMessage?.role === "assistant" ? lastMessage.parts.findLast(isTool) : undefined;
+  const lastResult = lastCall && toolResult(lastCall);
+  const needsSecondYes = lastResult?.error?.code === "second_confirmation_required";
   const awaitingYes =
     !busy &&
-    ((lastCall?.toolName === "preview_order" && !lastResult?.error) ||
-      lastResult?.error?.code === "second_confirmation_required");
-
-  function send(text: string, bySpeech = false) {
-    if (busy || !text.trim()) return;
-    voice.cancel();
-    if (!bySpeech) stopSpeaking();
-    spoken.current = bySpeech;
-    void sendMessage({ text: text.trim() });
-    setDraft("");
-  }
+    ((lastCall?.toolName === "preview_order" && lastResult && !lastResult.error) ||
+      needsSecondYes);
+  const lastPart = lastMessage?.parts.at(-1);
+  const waiting =
+    busy && !(lastMessage?.role === "assistant" && lastPart?.type === "text");
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy || !draft.trim()) return;
+    voice.cancel();
     send(draft);
+    setDraft("");
   }
 
   function listen() {
@@ -100,112 +150,103 @@ export function Chat() {
     voice.start(language);
   }
 
-  function stopAnswer() {
-    spoken.current = false;
-    stopSpeaking();
-    void stop();
-  }
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col-reverse gap-4 pb-4 md:flex-row">
-      <section className="flex min-h-0 flex-1 flex-col">
-        <div className="flex-1 space-y-4 overflow-y-auto pr-1" aria-live="polite">
+    <section className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
+        <div className="mx-auto h-full max-w-3xl px-4">
           {messages.length === 0 && (
-            <div>
-              <p className="text-2xl font-semibold tracking-tight">
-                What would you like to eat?
-              </p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {EXAMPLES.map((example) => (
-                  <button
-                    key={example}
-                    type="button"
-                    className="button-secondary text-sm"
-                    onClick={() => send(example)}
-                  >
-                    {example}
+            <Welcome greeting={greeting} suggestions={suggestions} onPick={(text) => send(text)} />
+          )}
+          {messages.length > 0 && (
+            <div className="space-y-6 py-5">
+              <h1 className="sr-only">Chat with Genie</h1>
+              {messages.map((message) => (
+                <Message key={message.id} message={message} finished={!busy || message !== lastMessage} />
+              ))}
+              {waiting && (
+                <p className="flex items-center gap-1.5" role="status">
+                  <span className="sr-only">Genie is thinking</span>
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className="size-2.5 animate-dot rounded-full bg-turmeric" style={{ animationDelay: `${i * 0.15}s` }} />
+                  ))}
+                </p>
+              )}
+              {error && (
+                <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-chilli-soft px-4 py-2">
+                  <p className="pt-1">{errorText(error)}.</p>
+                  <button type="button" className="button-quiet" onClick={() => void regenerate()}>
+                    <RotateCcw className="size-4" aria-hidden="true" /> Try again
                   </button>
-                ))}
-              </div>
+                </div>
+              )}
+              {awaitingYes && (
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="button" onClick={() => send("Yes, place the order")}>
+                    {needsSecondYes ? "Yes, I am sure" : "Yes, place the order"}
+                  </button>
+                  <button type="button" className="button-secondary" onClick={() => send("No, do not order it yet")}>
+                    Not yet
+                  </button>
+                </div>
+              )}
+              <div ref={end} />
             </div>
           )}
-
-          {messages.map((message) => (
-            <div
-              key={message.id}
-              className={
-                message.role === "user"
-                  ? "ml-auto w-fit max-w-[85%] rounded-xl bg-green-800 px-4 py-2 text-white"
-                  : "max-w-[95%]"
-              }
-            >
-              {message.parts.map((part, index) => {
-                if (part.type === "text") {
-                  return (
-                    <p key={index} className="whitespace-pre-wrap">
-                      {part.text}
-                    </p>
-                  );
-                }
-                return isTool(part) ? <ToolCall key={index} part={part} /> : null;
-              })}
-            </div>
-          ))}
-
-          {status === "submitted" && <p className="text-stone-500">Thinking…</p>}
-          {error && (
-            <p role="alert" className="text-sm text-red-700">
-              {errorText(error)}.{" "}
-              <button type="button" className="underline" onClick={() => regenerate()}>
-                Try again
-              </button>
-            </p>
-          )}
-          {awaitingYes && (
-            <button type="button" className="button" onClick={() => send("Yes, place the order")}>
-              Yes, place the order
-            </button>
-          )}
-          <div ref={end} />
         </div>
+      </div>
 
-        <form onSubmit={submit} className="mt-3 flex gap-2">
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-2 pb-3">
+        <form
+          onSubmit={submit}
+          className="flex items-center gap-1.5 rounded-2xl border border-[#cfc4be] bg-white p-1.5 shadow-card focus-within:border-ink"
+        >
           <input
-            className="field mt-0 min-w-0 flex-1"
+            id="message"
+            className="h-11 min-w-0 flex-1 bg-transparent px-3 pt-1 text-[17px] placeholder:text-muted focus:outline-none"
             aria-label="Message Genie"
             placeholder={PLACEHOLDERS[voice.state]}
             value={speaking ? voice.heard : draft}
             readOnly={speaking}
             maxLength={2000}
+            autoComplete="off"
             onChange={(event) => setDraft(event.target.value)}
           />
           {voice.supported && !busy && (
             <button
               type="button"
-              className="button-secondary"
               onClick={listen}
+              aria-label={speaking ? "Cancel" : "Speak"}
+              className={`grid size-11 shrink-0 place-items-center rounded-xl ${speaking ? "bg-chilli-soft text-chilli" : "hover:bg-surface"}`}
             >
-              {speaking ? "Cancel" : "Speak"}
+              {speaking ? <X className="size-5" /> : <Mic className="size-5" />}
             </button>
           )}
           {busy ? (
-            <button key="stop" type="button" className="button-secondary" onClick={stopAnswer}>
-              Stop
+            <button key="stop" type="button" onClick={stop} aria-label="Stop" className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-white">
+              <Square className="size-4 fill-current" />
             </button>
           ) : voice.state === "recording" ? (
             <button key="done" type="button" className="button" onClick={voice.finish}>
               Done
             </button>
           ) : (
-            <button key="send" className="button" disabled={speaking}>Send</button>
+            <button
+              key="send"
+              disabled={speaking || !draft.trim()}
+              aria-label="Send"
+              className="grid size-11 shrink-0 place-items-center rounded-xl bg-chilli text-white transition-colors hover:bg-chilli-dark disabled:bg-line disabled:text-muted"
+            >
+              <ArrowUp className="size-5" />
+            </button>
           )}
         </form>
-        {voice.supported && (
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-stone-600">
-            <label>
-              I speak{" "}
+        <div className="mt-1 flex min-h-9 flex-wrap items-center justify-between gap-x-4 text-base text-muted">
+          {voice.supported && (
+            <label className="flex items-center gap-1.5">
+              <Languages className="size-4" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">I speak</span>
               <select
-                className="underline"
+                className="rounded-md bg-transparent py-1.5 font-semibold text-ink"
                 value={language}
                 onChange={(event) => {
                   voice.cancel();
@@ -219,15 +260,19 @@ export function Chat() {
                 ))}
               </select>
             </label>
-            {voice.problem && (
-              <p role="alert" className="text-red-700">
-                {voice.problem}
-              </p>
-            )}
-          </div>
-        )}
-      </section>
-      <CartPanel version={finishedCalls} />
-    </div>
+          )}
+          {messages.length > 0 && (
+            <button type="button" className="ml-auto min-h-9 font-semibold hover:text-ink hover:underline" onClick={clear}>
+              New chat
+            </button>
+          )}
+          {voice.problem && (
+            <p role="alert" className="w-full text-chilli">
+              {voice.problem}
+            </p>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
