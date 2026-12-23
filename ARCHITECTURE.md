@@ -51,7 +51,7 @@ Genie is a tool loop with at most 12 steps for each message. It uses the same MC
 
 ## Backup models
 
-A free model can reach its limit at any moment, so Genie has a line of them: Gemini, OpenRouter, Ollama (`src/genie/fallback.ts`). When one fails, stays silent for 15 seconds or answers with nothing, the next one gets the same request.
+A free model can reach its limit at any moment, so Genie has a line of them: Gemini, two more Gemini models with their own daily limits, OpenRouter, Ollama (`src/genie/fallback.ts`). When one fails, stays silent for 15 seconds or answers with nothing, the next one gets the same request.
 
 - **A switch cannot repeat an action.** Tools run between model requests, not inside them. The next model gets a history with every finished call and its result.
 - **It only happens before anything was said.** Once part of an answer or a tool call is out, an error is shown instead of a second answer.

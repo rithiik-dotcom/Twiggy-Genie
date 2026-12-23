@@ -2,7 +2,7 @@ import { APICallError, RetryError } from "ai";
 import { AllModelsFailed } from "./fallback";
 
 export const GENIE_IS_DOWN =
-  "Genie is not available right now. Please order from the menus, or try again in a few minutes";
+  "Genie is resting right now. You can still order from the menus";
 
 /** Turns a failed model call into one sentence for the user. */
 export function describeModelError(error: unknown) {

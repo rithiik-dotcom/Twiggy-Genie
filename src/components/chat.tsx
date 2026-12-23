@@ -190,16 +190,19 @@ export function Chat({
                 </p>
               )}
               {error && (
-                <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-chilli-soft px-4 py-2">
-                  <p className="pt-1">{errorText(error)}.</p>
-                  <div className="flex gap-5">
-                    <button type="button" className="button-quiet" onClick={() => void regenerate()}>
-                      <RotateCcw className="size-4" aria-hidden="true" /> Try again
-                    </button>
-                    {/* Menus and checkout need no model, so there is always a way to order. */}
-                    <Link href="/restaurants" className="button-quiet">
-                      Order from the menus
-                    </Link>
+                <div role="alert" className="rise-in flex items-center gap-4 rounded-2xl bg-chilli-soft p-4">
+                  <Genie mood="lost" className="w-16 shrink-0" />
+                  <div>
+                    <p className="font-medium">{errorText(error)}.</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
+                      {/* Menus and checkout need no model, so there is always a way to order. */}
+                      <Link href="/restaurants" className="button">
+                        Order from the menus
+                      </Link>
+                      <button type="button" className="button-quiet" onClick={() => void regenerate()}>
+                        <RotateCcw className="size-4" aria-hidden="true" /> Try again
+                      </button>
+                    </div>
                   </div>
                 </div>
               )}

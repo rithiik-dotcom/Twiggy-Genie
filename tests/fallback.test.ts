@@ -8,6 +8,7 @@ import { seed } from "@/db/seed";
 import { createGenie } from "@/genie/agent";
 import { AllModelsFailed, fallbackModel, forgetFailures } from "@/genie/fallback";
 import { describeModelError, GENIE_IS_DOWN } from "@/genie/model-errors";
+import { availableModels } from "@/genie/models";
 import { viewCart } from "@/server/carts";
 import { listOrders } from "@/server/orders";
 import { newUser, request } from "./helpers";
@@ -176,6 +177,28 @@ test("when every model fails, the user gets one clear sentence", async () => {
   const error = await Promise.resolve(fallbackModel(models).doGenerate(options)).catch((e) => e);
   expect(error).toBeInstanceOf(AllModelsFailed);
   expect(describeModelError(error)).toBe(GENIE_IS_DOWN);
+});
+
+test("other Gemini models are the first backups, on the same key", () => {
+  vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "g-key");
+  vi.stubEnv("OPENROUTER_API_KEY", "o-key");
+  vi.stubEnv("OLLAMA_API_KEY", "");
+  vi.stubEnv("GENIE_MODEL", "");
+  vi.stubEnv("OPENROUTER_MODEL", "");
+  const names = () => availableModels().map(({ modelId }) => modelId);
+  expect(names()).toEqual([
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
+    "nvidia/nemotron-3.5-super-vl:free",
+  ]);
+  // Never the same model twice.
+  vi.stubEnv("GENIE_MODEL", "gemini-3.1-flash-lite");
+  expect(names()).toEqual([
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
+    "nvidia/nemotron-3.5-super-vl:free",
+  ]);
 });
 
 /** The two backups over their real API format, with only the network replaced. */
