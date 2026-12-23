@@ -4,9 +4,11 @@ import Link from "next/link";
 import { DishArt } from "@/components/art/dish-art";
 import { CartPanel } from "@/components/cart-panel";
 import { Rating } from "@/components/food-marks";
+import { splitSize } from "@/domain/dish-name";
 import { CUISINES } from "@/domain/food";
 import { searchInput, searchRestaurants } from "@/server/catalogue";
 import { requirePageProfile } from "@/server/page-user";
+import { MEAL_TITLES, mealTime, suggestDishes } from "@/server/suggestions";
 
 export const metadata: Metadata = { title: "Restaurants" };
 
@@ -68,7 +70,11 @@ export default async function RestaurantsPage({ searchParams }: PageProps<"/rest
   const filters = readFilters(await searchParams);
   const search = (input: object) =>
     searchRestaurants(user.id, searchInput.parse({ limit: 20, ...input }));
-  const [all, result] = await Promise.all([
+  const now = new Date();
+  // Ideas are for someone who has not started looking for something yet.
+  const looking = Object.values(filters).some((value) => value !== undefined);
+  const [ideas, all, result] = await Promise.all([
+    looking ? [] : suggestDishes(user.id, profile, now),
     search({}),
     search({
       query: filters.q,
@@ -106,6 +112,22 @@ export default async function RestaurantsPage({ searchParams }: PageProps<"/rest
               <Search className="size-5" />
             </button>
           </form>
+
+          {ideas.length > 0 && (
+            <section className="mt-5">
+              <h2 className="text-xl">{MEAL_TITLES[mealTime(now).meal]}</h2>
+              <ul className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
+                {ideas.map(({ dish }) => (
+                  <li key={dish} className="shrink-0">
+                    <Link href={linkTo(filters, { q: splitSize(dish).base })} className="choice gap-2.5 py-1.5 pl-1.5">
+                      <DishArt name={dish} className="size-10 rounded-lg" />
+                      <span className="pt-0.5">{splitSize(dish).base}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <nav aria-label="Cuisines" className="-mx-4 mt-5 flex gap-4 overflow-x-auto px-4 pb-1 lg:mx-0 lg:px-0">
             {cuisines.map((name) => (

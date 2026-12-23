@@ -120,7 +120,7 @@ One limit: code can prove that a preview was made, but not that a human read it.
 | --- | --- |
 | `/chat` | Genie. Search results, the bill and the order show up as cards you can tap |
 | `/restaurants`, `/restaurants/:id` | Browse open restaurants, and search or filter a menu. Dishes you cannot have are set apart, with the reason |
-| `/orders` | Follow an order live on a drawn demo map, cancel it, or order an old one again |
+| `/orders` | Follow an order live on a drawn demo map, cancel it, rate it once it is delivered, or order an old one again |
 | `/connect` | Copy and paste setup for Claude Desktop, Cursor, Claude Code and other MCP apps |
 | `/profile` | Diet, allergies, address and budget |
 
@@ -133,6 +133,10 @@ The chat opens with ideas for the time of day in India, limited to dishes that a
 A menu row that differs only in size shows as one dish with choices. This happens on the page only. The API and the MCP tools return the dataset's rows as they are.
 
 The delivery map is a drawing, and the page says so. The dataset has no streets or riders, so the rider moves along made-up streets by the same clock as the order status. It needs no map service or key.
+
+Checkout asks how to pay (UPI, card or cash), marked as a demo. It only saves the choice, never payment details, and no money moves. Orders from Genie and other assistants are saved as cash on delivery. The bill shows delivery and taxes as ₹0, so the total is always the price of the food. Your own stars on an order are kept apart from the dataset's restaurant ratings, so they never change a search.
+
+The chat and `/restaurants` start with ideas for the time of day in India: breakfast, lunch, an evening snack, dinner or a late bite.
 
 The dataset has no photos, so every dish is drawn in code (`src/components/art/dish-art.tsx`).
 
@@ -259,7 +263,8 @@ Not run in full yet.
 | `POST /api/transcribe` | Turn a short WAV recording into text |
 | `POST /api/mcp-token` | Create your MCP token. This cancels your old one |
 | `POST /api/orders` | Place the order with that `confirmation_id` |
-| `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one |
+| `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one. The list takes `?include=extras` for the demo payment and your rating |
+| `PUT /api/orders/:id/rating` | `{"stars": 1 to 5}`, once the order is delivered |
 | `POST /api/orders/:id/cancel` | Cancel before cooking starts |
 
 Search filters: `query`, `cuisine`, `diet`, `exclude_allergens` (comma-separated), `max_price` (per dish), `min_rating` (restaurant), `max_eta_minutes`, `min_spice`, `max_spice`, `sort` (`rating`, `price` or `eta`) and `limit`. A misspelled filter is an error.

@@ -19,6 +19,19 @@ export function Bill({ items, total, eta_minutes, warnings, address }: BillProps
           </li>
         ))}
       </ul>
+      <dl className="mt-3 space-y-1 border-t border-line pt-3 text-muted">
+        {[
+          ["Food total", total],
+          ["Delivery fee", 0],
+          ["Taxes", 0],
+        ].map(([name, rupees]) => (
+          <div key={name} className="flex justify-between gap-4">
+            <dt>{name}</dt>
+            <dd className="tabular-nums">₹{rupees}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-1 text-base text-muted">Delivery and taxes are ₹0 in this demo.</p>
       <p className="mt-3 flex justify-between border-t border-dashed border-ink/25 pt-3 text-lg font-bold">
         <span>To pay</span>
         <span className="tabular-nums">₹{total}</span>

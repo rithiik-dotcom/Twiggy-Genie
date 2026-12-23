@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { DIETS, VEG_TYPES } from "../domain/food";
+import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "../domain/payment";
 
 export const dietEnum = pgEnum("diet", DIETS);
 export const vegTypeEnum = pgEnum("veg_type", VEG_TYPES);
@@ -199,6 +200,12 @@ export const orders = pgTable(
     speed: doublePrecision("speed").notNull(),
     placedAt: timestamp("placed_at", { withTimezone: true }).notNull(),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    /** What the user picked in the demo checkout. No money moves. */
+    paymentMethod: text("payment_method", { enum: PAYMENT_METHODS })
+      .notNull()
+      .default(DEFAULT_PAYMENT),
+    /** The user's own stars. Restaurant ratings come from the dataset only. */
+    rating: integer("rating"),
   },
   (t) => [index("orders_user_idx").on(t.userId, t.placedAt)],
 );

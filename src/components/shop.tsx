@@ -10,12 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import type { viewCart } from "@/server/carts";
-import type { trackOrder } from "@/server/orders";
+import type { listOrdersForPage } from "@/server/orders";
 import { call } from "./api";
 import { Dialog } from "./dialog";
 
 export type Cart = Awaited<ReturnType<typeof viewCart>>;
-export type Order = Awaited<ReturnType<typeof trackOrder>>;
+export type Order = Awaited<ReturnType<typeof listOrdersForPage>>[number];
 
 const REFRESH_MS = 5000;
 
@@ -62,7 +62,7 @@ export function ShopProvider({
   const refresh = useCallback(async () => {
     const [newCart, history] = await Promise.all([
       call<Cart>("GET", "/api/cart"),
-      call<{ orders: Order[] }>("GET", "/api/orders"),
+      call<{ orders: Order[] }>("GET", "/api/orders?include=extras"),
     ]);
     if (newCart.data) setCart(newCart.data);
     if (history.data) setOrders(history.data.orders);

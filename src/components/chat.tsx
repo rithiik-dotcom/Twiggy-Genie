@@ -66,10 +66,12 @@ function Message({ message, finished }: { message: UIMessage; finished: boolean 
 
 function Welcome({
   greeting,
+  goodFor,
   suggestions,
   onPick,
 }: {
   greeting: string;
+  goodFor: string;
   suggestions: Suggestion[];
   onPick: (ask: string) => void;
 }) {
@@ -84,7 +86,8 @@ function Welcome({
         Say it your way, in English, Hindi or Hinglish. Genie shows you the bill
         and waits for your yes before it orders.
       </p>
-      <div className="mt-7 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {suggestions.length > 0 && <h2 className="mt-7 text-xl">{goodFor}</h2>}
+      <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
         {suggestions.map(({ dish, title, ask }) => (
           <button
             key={ask}
@@ -103,10 +106,12 @@ function Welcome({
 
 export function Chat({
   greeting,
+  goodFor,
   suggestions,
   ask,
 }: {
   greeting: string;
+  goodFor: string;
   suggestions: Suggestion[];
   /** Text to start the box with, such as what was typed on the home page. */
   ask: string;
@@ -156,7 +161,7 @@ export function Chat({
       <div className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
         <div className="mx-auto h-full max-w-3xl px-4">
           {messages.length === 0 && (
-            <Welcome greeting={greeting} suggestions={suggestions} onPick={(text) => send(text)} />
+            <Welcome greeting={greeting} goodFor={goodFor} suggestions={suggestions} onPick={(text) => send(text)} />
           )}
           {messages.length > 0 && (
             <div className="space-y-6 py-5">

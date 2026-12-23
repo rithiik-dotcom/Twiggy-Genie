@@ -1,10 +1,11 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Banknote, Check, CreditCard, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { previewOrder } from "@/server/orders";
+import { DEFAULT_PAYMENT, PAYMENT_METHODS, PAYMENT_NAMES, type PaymentMethod } from "@/domain/payment";
 import { call } from "./api";
 import { Bill } from "./bill";
 import { Dialog } from "./dialog";
@@ -26,6 +27,7 @@ export function useCheckout() {
   const router = useRouter();
   const { refresh } = useShop();
   const [step, setStep] = useState<Step | null>(null);
+  const [payment, setPayment] = useState<PaymentMethod>(DEFAULT_PAYMENT);
   const [busy, setBusy] = useState(false);
   /** Closing the dialog or starting again makes older replies stale. */
   const attempt = useRef(0);
@@ -47,7 +49,10 @@ export function useCheckout() {
   async function place(preview: Preview, id: string) {
     const mine = attempt.current;
     setBusy(true);
-    const { error } = await call<Order>("POST", "/api/orders", { confirmation_id: id });
+    const { error } = await call<Order>("POST", "/api/orders", {
+      confirmation_id: id,
+      payment_method: payment,
+    });
     await refresh();
     setBusy(false);
     if (mine !== attempt.current) return;
@@ -72,12 +77,22 @@ export function useCheckout() {
     setStep(null);
   }
 
-  return { step, busy, start, place, close };
+  return { step, busy, payment, setPayment, start, place, close };
 }
+
+const PAYMENT_ICONS = { upi: Smartphone, card: CreditCard, cash: Banknote };
 
 const BURST = Array.from({ length: 12 }, (_, i) => ["bg-turmeric", "bg-chilli", "bg-leaf"][i % 3]);
 
-export function Checkout({ step, busy, start, place, close }: ReturnType<typeof useCheckout>) {
+export function Checkout({
+  step,
+  busy,
+  payment,
+  setPayment,
+  start,
+  place,
+  close,
+}: ReturnType<typeof useCheckout>) {
   if (!step) return null;
   if (step.name === "checking") {
     return (
@@ -150,6 +165,31 @@ export function Checkout({ step, busy, start, place, close }: ReturnType<typeof 
     <Dialog title="Check your order" onClose={close}>
       <p className="mb-3 font-semibold">{preview.restaurant?.name}</p>
       <Bill {...preview} />
+      <fieldset className="mt-5 border-t border-line pt-4">
+        <legend className="sr-only">How would you like to pay?</legend>
+        <p className="font-semibold" aria-hidden="true">How would you like to pay?</p>
+        <div className="mt-2 grid grid-cols-3 gap-2">
+          {PAYMENT_METHODS.map((method) => {
+            const Icon = PAYMENT_ICONS[method];
+            return (
+              <label key={method} className="choice relative flex-col justify-center gap-1 px-2 pt-3 text-center text-base leading-tight">
+                <input
+                  type="radio"
+                  name="payment"
+                  className="sr-only"
+                  checked={payment === method}
+                  onChange={() => setPayment(method)}
+                />
+                <Icon className="size-5" aria-hidden="true" />
+                {PAYMENT_NAMES[method]}
+              </label>
+            );
+          })}
+        </div>
+        <p className="mt-3 rounded-xl bg-turmeric-soft px-3 pt-2.5 pb-2 text-base">
+          This is a demo. No real money is taken, and we never ask for card or UPI details.
+        </p>
+      </fieldset>
       <button type="button" className="button mt-6 w-full" disabled={busy} onClick={() => place(preview, id)}>
         {busy ? "Placing your order…" : `Place order, ₹${preview.total}`}
       </button>

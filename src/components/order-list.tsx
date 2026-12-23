@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { withAsk } from "@/domain/ask";
+import { PAYMENT_NAMES } from "@/domain/payment";
 import { DishArt } from "./art/dish-art";
 import { DeliveryMap } from "./delivery-map";
 import { CancelOrder, OrderProgress } from "./order-progress";
+import { RateOrder } from "./rate-order";
 import { isActive, useShop, type Order } from "./shop";
 
 const when = new Intl.DateTimeFormat("en-IN", {
@@ -62,6 +64,9 @@ export function OrderList({ speed }: { speed: number }) {
             </p>
             <p className="mt-1">{itemText(order)}</p>
             <p className="mt-1 text-base text-muted">To {order.address}</p>
+            <p className="text-base text-muted">
+              {PAYMENT_NAMES[order.payment_method]} (demo, no real money)
+            </p>
             <div className="mt-2">
               <CancelOrder order={order} />
             </div>
@@ -82,6 +87,7 @@ export function OrderList({ speed }: { speed: number }) {
                     {order.status === "CANCELLED" ? "Cancelled" : "Delivered"}, ordered{" "}
                     {when.format(new Date(order.timeline[0].at))}, ₹{order.total}
                   </p>
+                  {order.status === "DELIVERED" && <RateOrder order={order} />}
                 </div>
                 <Link
                   href={withAsk("/chat", `Order ${itemText(order)} from ${order.restaurant.name}`)}

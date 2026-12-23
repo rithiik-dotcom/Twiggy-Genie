@@ -34,7 +34,8 @@ test("meal times follow the clock in India", () => {
   expect(mealTime(new Date("2026-12-23T02:00:00Z")).meal).toBe("morning"); // 7:30 AM
   expect(mealTime(new Date("2026-12-23T07:30:00Z")).meal).toBe("lunch"); // 1 PM
   expect(mealTime(new Date("2026-12-23T11:30:00Z")).meal).toBe("evening"); // 5 PM
-  expect(mealTime(new Date("2026-12-23T19:30:00Z")).meal).toBe("dinner"); // 1 AM
+  expect(mealTime(EVENING).meal).toBe("dinner");
+  expect(mealTime(new Date("2026-12-23T19:30:00Z")).meal).toBe("late"); // 1 AM
 });
 
 test("only dishes that fit the diet and allergies are suggested", async () => {

@@ -12,6 +12,15 @@ const IDEAS = {
   lunch: ["Veg Thali", "Hyderabadi Chicken Biryani", "Paneer Biryani", "Lemon Rice", "Chole Bhature", "Quinoa Salad"],
   evening: ["Pani Puri", "Bhel Puri", "Vada Pav", "Pav Bhaji", "Chicken Kathi Roll", "Gulab Jamun"],
   dinner: ["Butter Chicken", "Paneer Butter Masala", "Hyderabadi Chicken Biryani", "Dal Makhani", "Veg Hakka Noodles", "Masala Dosa"],
+  late: ["Chicken Kathi Roll", "Veg Hakka Noodles", "Pav Bhaji", "Idli Sambar", "Gulab Jamun", "Dal Makhani"],
+};
+/** Heads the ideas, so it is clear why these dishes and not others. */
+export const MEAL_TITLES: Record<keyof typeof IDEAS, string> = {
+  morning: "Good for breakfast",
+  lunch: "Good for lunch",
+  evening: "Good for an evening snack",
+  dinner: "Good for dinner",
+  late: "Good for a late bite",
 };
 const COUNT = 4;
 
@@ -30,7 +39,8 @@ export function mealTime(now: Date) {
   if (hour >= 5 && hour < 11) return { meal: "morning", greeting: "Good morning" } as const;
   if (hour >= 11 && hour < 16) return { meal: "lunch", greeting: "Good afternoon" } as const;
   if (hour >= 16 && hour < 19) return { meal: "evening", greeting: "Good evening" } as const;
-  return { meal: "dinner", greeting: "Good evening" } as const;
+  if (hour >= 19 && hour < 23) return { meal: "dinner", greeting: "Good evening" } as const;
+  return { meal: "late", greeting: "Hello" } as const;
 }
 
 const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
