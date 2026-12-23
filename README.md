@@ -2,6 +2,8 @@
 
 Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
+**Live: https://twiggy-genie-nine-rho.vercel.app** (MCP server: `https://twiggy-genie-nine-rho.vercel.app/mcp`). How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
 It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [39 of the 40 sample intents](#evals) and broke no safety rule.
 
 ## Run it locally
@@ -27,8 +29,10 @@ Every deploy creates or updates the tables and dataset first (`vercel-build` in 
 
 ## Get a test token
 
+These examples use the live site. When running locally, use `http://localhost:3000` instead.
+
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-nine-rho.vercel.app/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
@@ -50,7 +54,7 @@ The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorizatio
 {
   "mcpServers": {
     "twiggy": {
-      "url": "http://localhost:3000/mcp",
+      "url": "https://twiggy-genie-nine-rho.vercel.app/mcp",
       "headers": { "Authorization": "Bearer <token>" }
     }
   }
@@ -64,7 +68,7 @@ The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorizatio
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH}"],
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-nine-rho.vercel.app/mcp", "--header", "Authorization:${AUTH}"],
       "env": { "AUTH": "Bearer <token>" }
     }
   }
@@ -74,7 +78,7 @@ The MCP server is at `/mcp` (Streamable HTTP). Every request needs `Authorizatio
 **MCP Inspector:**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-nine-rho.vercel.app/mcp --transport http \
   --header "Authorization: Bearer <token>" --method tools/list
 ```
 
