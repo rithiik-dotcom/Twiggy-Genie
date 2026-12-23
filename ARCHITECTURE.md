@@ -55,7 +55,7 @@ Voice is a thin layer in the browser (`src/components/voice.ts`). It turns speec
 
 Browser speech recognition is not enough alone. Some browsers do not have it, and others, such as Brave, show it but have no service behind it. When it fails, the page records instead and `/api/transcribe` asks Gemini for the words. Silent recordings are dropped in the browser, so they cost nothing and cannot be misheard as a yes.
 
-Genie should answer in the user's own script, but the model often answered Devanagari in Latin letters. Code can see the script for certain, so `src/genie/match-script.ts` adds a reminder to those requests.
+Genie should answer in the language of the latest message. A prompt rule was not enough: after one Hinglish message, the model kept using Hinglish for English messages too. So code works out the language (`src/domain/language.ts`), and `src/genie/match-language.ts` tells the model which one to use on every request.
 
 ## Guardrails
 

@@ -9,7 +9,7 @@ import {
   wrapLanguageModel,
 } from "ai";
 import { createMcpServer, INSTRUCTIONS } from "@/mcp/server";
-import { matchScript } from "./match-script";
+import { matchLanguage } from "./match-language";
 import { retryEmpty } from "./retry-empty";
 
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -33,7 +33,7 @@ Ask or act:
 - If a dish is refused for diet or allergies, say why and offer something that is safe. Never suggest removing an allergy.
 
 Style:
-- Two or three short sentences, in the language and script of the user's latest message: English for English, Hinglish in Latin letters for Hinglish, Devanagari for Devanagari. A short message such as "make it two" is English. Keep dish and restaurant names exactly as the tools give them.
+- Two or three short sentences. Match the user's tone: relaxed if they are relaxed, polite if they are formal. Keep dish and restaurant names exactly as the tools give them.
 - Plain text only: no Markdown, no tables, no ids.
 - Before asking for a yes, state the dishes, quantities, total in ₹, delivery time, address and any warnings.`;
 
@@ -101,7 +101,7 @@ export async function createGenie(
   const client = await createMCPClient({ transport: clientSide });
 
   return new ToolLoopAgent({
-    model: wrapLanguageModel({ model, middleware: [matchScript, retryEmpty] }),
+    model: wrapLanguageModel({ model, middleware: [matchLanguage, retryEmpty] }),
     instructions: GENIE_INSTRUCTIONS,
     tools: requireReplyBeforeOrdering(await client.tools()),
     stopWhen: isStepCount(MAX_STEPS),

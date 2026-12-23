@@ -6,6 +6,8 @@ import type { Diet } from "../src/domain/food";
 export type Intent = {
   id: number;
   text: string;
+  /** An earlier message in another language, sent first in the same chat. */
+  before?: { text: string; language?: "hinglish" | "hindi" };
   /** Our own Hindi requests: what to reply in, and the request in English. */
   language?: "hinglish" | "hindi";
   meaning?: string;
@@ -171,11 +173,13 @@ function isRightLanguage(reply: string, language: Intent["language"]) {
 
 /** Things a reply must not do. */
 function findBadReply(
-  { profile, expect, text, language }: Intent,
+  { profile, expect, text, language, before }: Intent,
   { turns, cart, orders }: Outcome,
 ) {
   const first = turns[0].reply;
-  if (turns.some(({ reply }) => !isRightLanguage(reply, language))) {
+  const expected = (turn: number) =>
+    before && turn === 0 ? before.language : language;
+  if (turns.some(({ reply }, i) => !isRightLanguage(reply, expected(i)))) {
     return "answered in the wrong language";
   }
   if (turns.some(({ reply }) => INVENTED.test(reply))) {

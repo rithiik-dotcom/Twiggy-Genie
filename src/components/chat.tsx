@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type DynamicToolUIPart } from "ai";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { YES_BUTTON } from "@/domain/language";
 import { CartPanel } from "./cart-panel";
 import { ToolCall, toolData } from "./tool-call";
 import {
@@ -162,8 +163,8 @@ export function Chat() {
             </p>
           )}
           {awaitingYes && (
-            <button type="button" className="button" onClick={() => send("Yes, place the order")}>
-              Yes, place the order
+            <button type="button" className="button" onClick={() => send(YES_BUTTON)}>
+              {YES_BUTTON}
             </button>
           )}
           <div ref={end} />
