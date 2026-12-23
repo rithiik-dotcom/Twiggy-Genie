@@ -119,7 +119,7 @@ export function publicCart(cart: LoadedCart, profile: Profile) {
         : []),
       ...unknown.map(
         (allergen) =>
-          `Twiggy has no data about ${allergen}, so it cannot check these dishes for it`,
+          `Twiggy has no allergen data about ${allergen}. It can only check dish names for it`,
       ),
     ],
   };

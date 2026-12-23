@@ -1,58 +1,19 @@
 import { readFileSync } from "node:fs";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { eq } from "drizzle-orm";
 import { beforeAll, expect, test } from "vitest";
 import { POST as signup } from "@/app/api/auth/signup/route";
 import { POST as createMcpToken } from "@/app/api/mcp-token/route";
-import { GET as mcpGet, POST as mcp } from "@/app/mcp/route";
+import { POST as mcp } from "@/app/mcp/route";
 import { getDb } from "@/db/client";
 import { dishes, restaurants } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { CITIES } from "@/domain/geo";
 import { newUser, request, sessionCookie } from "./helpers";
+import { connect, connectAs, newClient } from "./mcp-client";
 
 beforeAll(async () => {
   await seed(getDb());
 });
-
-/** The official MCP client, talking to our route without a network. */
-async function newClient(token: string) {
-  const client = new Client({ name: "test", version: "1.0.0" });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL("http://localhost/mcp"), {
-      requestInit: { headers: { Authorization: `Bearer ${token}` } },
-      fetch: async (url, init) => {
-        const incoming = new Request(url, init);
-        return incoming.method === "POST" ? mcp(incoming) : mcpGet();
-      },
-    }),
-  );
-  return client;
-}
-
-async function connect(token: string) {
-  const client = await newClient(token);
-  // Listing tools makes the client check every result against its schema.
-  await client.listTools();
-
-  return async (name: string, args: Record<string, unknown> = {}) => {
-    const result = await client.callTool({ name, arguments: args });
-    const [block] = result.content as { text: string }[];
-    return result.isError ? parseError(block.text) : JSON.parse(block.text);
-  };
-}
-
-function parseError(text: string) {
-  try {
-    return JSON.parse(text);
-  } catch {
-    return { error: { code: "rejected_by_schema", message: text } };
-  }
-}
-
-const connectAs = async (profile: object = {}) =>
-  connect((await newUser(profile)).token);
 
 test("offers every tool in the contract, with typed inputs and outputs", async () => {
   const client = await newClient((await newUser()).token);
