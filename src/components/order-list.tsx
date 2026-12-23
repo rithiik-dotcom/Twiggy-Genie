@@ -4,6 +4,8 @@ import Link from "next/link";
 import { withAsk } from "@/domain/ask";
 import { PAYMENT_NAMES } from "@/domain/payment";
 import { DishArt } from "./art/dish-art";
+import { Genie } from "./art/genie";
+import { nth } from "./motion/text";
 import { DeliveryMap } from "./delivery-map";
 import { CancelOrder, OrderProgress } from "./order-progress";
 import { RateOrder } from "./rate-order";
@@ -33,6 +35,7 @@ export function OrderList({ speed }: { speed: number }) {
       </div>
     ) : (
       <div className="mt-6 space-y-4" role="status" aria-label="Loading your orders">
+        <Genie mood="cook" className="mx-auto w-28" />
         <div className="skeleton h-56" />
         <div className="skeleton h-24" />
       </div>
@@ -40,8 +43,8 @@ export function OrderList({ speed }: { speed: number }) {
   }
   if (orders.length === 0) {
     return (
-      <div className="mt-8 flex flex-col items-center rounded-3xl bg-surface px-6 py-10 text-center">
-        <DishArt name="Veg Thali" className="size-36 rounded-full" />
+      <div className="rise-in mt-8 flex flex-col items-center rounded-3xl bg-surface px-6 py-10 text-center">
+        <Genie mood="wave" className="w-36" />
         <h2 className="mt-5 text-2xl">Your first order is one message away</h2>
         <Link href="/chat" className="button mt-5">
           Ask Genie
@@ -55,7 +58,7 @@ export function OrderList({ speed }: { speed: number }) {
   return (
     <>
       {active.map((order) => (
-        <section key={order.order_id} className="card mt-6 p-5 shadow-card sm:p-7">
+        <section key={order.order_id} className="card rise-in mt-6 p-5 shadow-card sm:p-7">
           <OrderProgress order={order} detailed />
           <DeliveryMap order={order} speed={speed} />
           <div className="mt-6 border-t border-line pt-4 leading-snug">
@@ -77,8 +80,8 @@ export function OrderList({ speed }: { speed: number }) {
         <section className="mt-10">
           <h2 className="text-2xl">Earlier</h2>
           <ul className="mt-2 divide-y divide-line">
-            {past.map((order) => (
-              <li key={order.order_id} className="flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
+            {past.map((order, i) => (
+              <li key={order.order_id} style={nth(Math.min(i, 8) + 2)} className="rise-in group flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
                 <DishArt name={order.items[0].name} className="size-18 shrink-0 rounded-2xl" />
                 <div className="min-w-0 flex-1 leading-snug">
                   <p className="font-bold">{order.restaurant.name}</p>

@@ -4,6 +4,7 @@ import type { DynamicToolUIPart } from "ai";
 import Link from "next/link";
 import { DishArt } from "./art/dish-art";
 import { Bill } from "./bill";
+import { nth } from "./motion/text";
 import { CancelOrder, OrderProgress } from "./order-progress";
 import { Quantity } from "./quantity";
 import { useShop } from "./shop";
@@ -61,8 +62,8 @@ function DishCards({ offers, reply }: { offers: Offer[]; reply: string }) {
   const shown = offers.toSorted((a, b) => named(a) - named(b)).slice(0, MAX_DISHES);
   return (
     <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:scroll-px-0 sm:px-0" aria-label="Dishes">
-      {shown.map((offer) => (
-        <li key={offer.id} className="card flex w-48 shrink-0 snap-start flex-col overflow-hidden">
+      {shown.map((offer, i) => (
+        <li key={offer.id} data-dish style={nth(i)} className="card deal-in group flex w-48 shrink-0 snap-start flex-col overflow-hidden">
           <DishArt name={offer.name} className="h-28 w-full" />
           <div className="flex flex-1 flex-col p-3 text-base leading-snug">
             <p className="font-semibold">{offer.name}</p>
@@ -93,7 +94,7 @@ function OrderCard({ order }: { order: ToolOutputs["place_order"] }) {
   const live = orders?.find(({ order_id }) => order_id === order.order_id);
   if (!live) return null;
   return (
-    <div className="card max-w-md p-4">
+    <div className="card rise-in max-w-md p-4">
       <OrderProgress order={live} />
       <p className="mt-3 text-base text-muted">
         {live.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")} from{" "}
@@ -111,7 +112,7 @@ export function MessageCards({ calls, reply }: { calls: DynamicToolUIPart[]; rep
   const preview = outputOf(last, "preview_order");
   if (preview) {
     return (
-      <div className="card max-w-md overflow-hidden">
+      <div className="card rise-in max-w-md overflow-hidden">
         <p className="bg-turmeric px-4 pt-3 pb-2 font-bold">{preview.restaurant?.name}</p>
         <div className="p-4">
           <Bill {...preview} />

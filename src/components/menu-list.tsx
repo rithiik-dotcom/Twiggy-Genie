@@ -1,13 +1,14 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useState, ViewTransition } from "react";
 import { groupBySize } from "@/domain/dish-name";
 import { filterMenu, usefulFilters, type QuickFilter } from "@/domain/menu-filter";
 import type { getMenu } from "@/server/catalogue";
 import { DishArt } from "./art/dish-art";
 import { Dialog } from "./dialog";
 import { allergenName, Rating, Spice, VegMark } from "./food-marks";
+import { nth } from "./motion/text";
 import { Quantity } from "./quantity";
 import { useShop } from "./shop";
 
@@ -25,7 +26,7 @@ function range(values: number[], unit: (text: string) => string) {
   return unit(low === high ? `${low}` : `${low} to ${high}`);
 }
 
-function DishRow({ group, canOrder }: { group: Group; canOrder: boolean }) {
+function DishRow({ group, canOrder, place }: { group: Group; canOrder: boolean; place: number }) {
   const { cart } = useShop();
   const [choosing, setChoosing] = useState(false);
   const { base, choices } = group;
@@ -39,7 +40,7 @@ function DishRow({ group, canOrder }: { group: Group; canOrder: boolean }) {
   const allergens = contains(choices);
 
   return (
-    <li className="flex gap-4 border-b border-line py-5">
+    <li data-dish className="rise-in group flex gap-4 border-b border-line py-5" style={nth(Math.min(place, 8) + 4)}>
       <div className="min-w-0 flex-1 leading-snug">
         <div className="flex items-start gap-2">
           <span className="mt-1">
@@ -83,8 +84,8 @@ function DishRow({ group, canOrder }: { group: Group; canOrder: boolean }) {
         <Dialog title={base} onClose={() => setChoosing(false)}>
           {allergens && <p className="-mt-2 mb-2 text-base text-muted">{allergens}</p>}
           <ul className="divide-y divide-line">
-            {choices.map((dish) => (
-              <li key={dish.id} className="flex items-center gap-4 py-3">
+            {choices.map((dish, i) => (
+              <li key={dish.id} className="rise-in flex items-center gap-4 py-3" style={nth(i)}>
                 <div className="min-w-0 flex-1 leading-snug">
                   <p className="flex flex-wrap items-center gap-x-3">
                     <span className="font-bold">{dish.size}</span>
@@ -120,8 +121,11 @@ const count = (dishes: Dish[]) => {
 function DishList({ dishes, canOrder }: { dishes: Dish[]; canOrder: boolean }) {
   return (
     <ul className="xl:grid xl:grid-cols-2 xl:gap-x-10">
-      {groupBySize(dishes).map((group) => (
-        <DishRow key={group.base} group={group} canOrder={canOrder} />
+      {groupBySize(dishes).map((group, i) => (
+        // Rows glide to their new places when a filter changes the list.
+        <ViewTransition key={group.base} default="menu-row">
+          <DishRow group={group} canOrder={canOrder} place={i} />
+        </ViewTransition>
       ))}
     </ul>
   );
@@ -132,10 +136,13 @@ export function Menu({ dishes, canOrder }: { dishes: Dish[]; canOrder: boolean }
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState<ReadonlySet<QuickFilter>>(new Set());
   const forYou = dishes.filter((dish) => !dish.not_for_you);
-  const shown = filterMenu(dishes, query, filters);
+  // Deferred, so typing stays quick and the list may move behind it.
+  const wanted = useDeferredValue(query);
+  const chosen = useDeferredValue(filters);
+  const shown = filterMenu(dishes, wanted, chosen);
   const yours = shown.filter((dish) => !dish.not_for_you);
   const others = shown.filter((dish) => dish.not_for_you);
-  const searching = query.trim() !== "" || filters.size > 0;
+  const searching = wanted.trim() !== "" || chosen.size > 0;
 
   function toggle(name: QuickFilter) {
     const next = new Set(filters);
@@ -159,8 +166,8 @@ export function Menu({ dishes, canOrder }: { dishes: Dish[]; canOrder: boolean }
           />
         </div>
         <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 py-1 lg:mx-0 lg:flex-wrap lg:px-0" role="group" aria-label="Quick filters">
-          {usefulFilters(forYou).map((name) => (
-            <label key={name} className="choice relative shrink-0">
+          {usefulFilters(forYou).map((name, i) => (
+            <label key={name} className="choice deal-in relative shrink-0" style={nth(i + 3)}>
               <input type="checkbox" className="sr-only" checked={filters.has(name)} onChange={() => toggle(name)} />
               {name}
             </label>

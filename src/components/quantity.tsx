@@ -2,6 +2,7 @@
 
 import { Minus, Plus } from "lucide-react";
 import { useState } from "react";
+import { flyToCart } from "./motion/fly";
 import { useShop } from "./shop";
 
 /** "Add" until the dish is in the cart, then a stepper. */
@@ -10,8 +11,9 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
   const quantity = cart?.items.find((item) => item.dish_id === dishId)?.quantity ?? 0;
   /** Only a tap here animates, not a cart that has just loaded. */
   const [tapped, setTapped] = useState(false);
-  const change = (to: number) => {
+  const change = (to: number, button: Element) => {
     setTapped(true);
+    if (to > quantity) flyToCart(button);
     void (quantity === 0 ? add(dishId) : setQuantity(dishId, to));
   };
   const busy = pending.has(dishId);
@@ -21,7 +23,7 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
       <button
         type="button"
         disabled={busy}
-        onClick={() => change(1)}
+        onClick={(event) => change(1, event.currentTarget)}
         aria-label={`Add ${name} to cart`}
         className="inline-flex h-11 w-28 items-center justify-center gap-1 rounded-xl border border-chilli/50 bg-white pt-0.5 font-bold text-chilli transition-colors hover:bg-chilli hover:text-white disabled:opacity-55"
       >
@@ -34,7 +36,7 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
       <button
         type="button"
         disabled={busy}
-        onClick={() => change(quantity - 1)}
+        onClick={(event) => change(quantity - 1, event.currentTarget)}
         aria-label={quantity === 1 ? `Remove ${name}` : `One less ${name}`}
         className="grid h-full flex-1 place-items-center rounded-l-xl hover:bg-chilli-dark disabled:opacity-55"
       >
@@ -46,7 +48,7 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
       <button
         type="button"
         disabled={busy}
-        onClick={() => change(quantity + 1)}
+        onClick={(event) => change(quantity + 1, event.currentTarget)}
         aria-label={`One more ${name}`}
         className="grid h-full flex-1 place-items-center rounded-r-xl hover:bg-chilli-dark disabled:opacity-55"
       >

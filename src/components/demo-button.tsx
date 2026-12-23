@@ -25,7 +25,7 @@ export function DemoButton({ className, ask = "" }: { className: string; ask?: s
 
   return (
     <>
-      <button type="button" className={className} disabled={busy} onClick={start}>
+      <button type="button" className={`${className} ${busy ? "shimmer" : ""}`} disabled={busy} onClick={start}>
         {busy ? "Opening the demo…" : "Try the demo"}
       </button>
       {problem && <p role="alert" className="mt-2 text-chilli">{problem}.</p>}

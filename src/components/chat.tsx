@@ -7,8 +7,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NO_BUTTON, YES_BUTTON } from "@/domain/language";
 import type { Suggestion } from "@/server/suggestions";
 import { DishArt } from "./art/dish-art";
+import { Genie } from "./art/genie";
 import { useConversation } from "./conversation";
 import { MessageCards } from "./message-cards";
+import { nth, Words } from "./motion/text";
 import { isTool, ToolTrace, toolResult } from "./tool-trace";
 import {
   speak,
@@ -34,10 +36,10 @@ function errorText({ message }: Error) {
   }
 }
 
-function Message({ message, finished }: { message: UIMessage; finished: boolean }) {
+function Message({ message, finished, last }: { message: UIMessage; finished: boolean; last: boolean }) {
   if (message.role === "user") {
     return (
-      <div className="ml-auto w-fit max-w-[85%] animate-rise rounded-2xl rounded-br-md bg-ink px-4 pt-2.5 pb-2 text-white">
+      <div className="ml-auto w-fit max-w-[85%] from-right rounded-2xl rounded-br-md bg-ink px-4 pt-2.5 pb-2 text-white">
         {message.parts.map((part, i) =>
           part.type === "text" ? <p key={i} className="whitespace-pre-wrap">{part.text}</p> : null,
         )}
@@ -47,20 +49,23 @@ function Message({ message, finished }: { message: UIMessage; finished: boolean 
   const calls = message.parts.filter(isTool);
   const reply = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
   return (
-    <div className="space-y-3">
-      {calls.length > 0 && (
-        <div>
-          {calls.map((part) => (
-            <ToolTrace key={part.toolCallId} part={part} />
-          ))}
-        </div>
-      )}
-      {message.parts.map((part, i) =>
-        part.type === "text" && part.text.trim() ? (
-          <p key={i} className="max-w-[36rem] leading-relaxed whitespace-pre-wrap">{part.text}</p>
-        ) : null,
-      )}
-      {finished && <MessageCards calls={calls} reply={reply} />}
+    <div className="flex items-start gap-3">
+      <Genie mood={!finished ? "cook" : last ? "idle" : "still"} className="-mt-1 w-10 shrink-0 max-sm:hidden" />
+      <div className="min-w-0 flex-1 space-y-3">
+        {calls.length > 0 && (
+          <div>
+            {calls.map((part) => (
+              <ToolTrace key={part.toolCallId} part={part} />
+            ))}
+          </div>
+        )}
+        {message.parts.map((part, i) =>
+          part.type === "text" && part.text.trim() ? (
+            <p key={i} className="from-left max-w-[36rem] leading-relaxed whitespace-pre-wrap">{part.text}</p>
+          ) : null,
+        )}
+        {finished && <MessageCards calls={calls} reply={reply} />}
+      </div>
     </div>
   );
 }
@@ -78,23 +83,27 @@ function Welcome({
 }) {
   return (
     <div className="flex min-h-full flex-col justify-center py-6">
-      <h1 className="text-3xl leading-tight sm:text-4xl">
-        {greeting}.
-        <br />
-        What would you like to eat?
-      </h1>
-      <p className="mt-3 max-w-lg text-muted">
+      <div className="flex items-end gap-4 sm:gap-6">
+        <Genie mood="wave" className="deal-in w-24 shrink-0 sm:w-36" />
+        <h1 className="pb-2 text-3xl leading-tight sm:text-4xl">
+          <Words text={`${greeting}.`} start={2} />
+          <br />
+          <Words text="What would you like to eat?" start={5} />
+        </h1>
+      </div>
+      <p className="rise-in mt-4 max-w-lg text-muted" style={nth(8)}>
         Say it your way, in English, Hindi or Hinglish. Genie shows you the bill
         and waits for your yes before it orders.
       </p>
-      {suggestions.length > 0 && <h2 className="mt-7 text-xl">{goodFor}</h2>}
+      {suggestions.length > 0 && <h2 className="rise-in mt-6 text-xl" style={nth(9)}>{goodFor}</h2>}
       <div className="mt-3 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {suggestions.map(({ dish, title, ask }) => (
+        {suggestions.map(({ dish, title, ask }, i) => (
           <button
             key={ask}
             type="button"
             onClick={() => onPick(ask)}
-            className="card group flex flex-col overflow-hidden text-left transition-colors hover:border-ink/50"
+            style={nth(i * 1.5 + 8)}
+            className="card deal-in group flex flex-col overflow-hidden text-left transition-[border-color,box-shadow] hover:border-ink/50 hover:shadow-card"
           >
             <DishArt name={dish} className="h-24 w-full sm:h-32" />
             <span className="px-3 pt-3 pb-2.5 text-base leading-snug font-semibold">{title}</span>
@@ -168,11 +177,13 @@ export function Chat({
             <div className="space-y-6 py-5">
               <h1 className="sr-only">Chat with Genie</h1>
               {messages.map((message) => (
-                <Message key={message.id} message={message} finished={!busy || message !== lastMessage} />
+                <Message key={message.id} message={message} finished={!busy || message !== lastMessage} last={message === lastMessage} />
               ))}
               {waiting && (
-                <p className="flex items-center gap-1.5" role="status">
+                <p className="from-left flex items-center gap-1.5" role="status">
                   <span className="sr-only">Genie is thinking</span>
+                  {/* The reply brings its own Genie once it has started. */}
+                  {lastMessage?.role !== "assistant" && <Genie mood="cook" className="mr-2 w-16" />}
                   {[0, 1, 2].map((i) => (
                     <span key={i} className="size-2.5 animate-dot rounded-full bg-turmeric" style={{ animationDelay: `${i * 0.15}s` }} />
                   ))}
@@ -193,11 +204,11 @@ export function Chat({
                 </div>
               )}
               {awaitingYes && (
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className="button" onClick={() => send(YES_BUTTON)}>
+                <div className="flex flex-wrap gap-2 sm:pl-13">
+                  <button type="button" className="button deal-in" onClick={() => send(YES_BUTTON)}>
                     {needsSecondYes ? "Yes, I am sure" : YES_BUTTON}
                   </button>
-                  <button type="button" className="button-secondary" onClick={() => send(NO_BUTTON)}>
+                  <button type="button" className="button-secondary deal-in" style={nth(1)} onClick={() => send(NO_BUTTON)}>
                     Not yet
                   </button>
                 </div>
@@ -209,6 +220,16 @@ export function Chat({
       </div>
 
       <div className="mx-auto w-full max-w-3xl shrink-0 px-4 pt-2 pb-3">
+        {speaking && (
+          <div className="mb-2 flex animate-rise items-center gap-4" aria-hidden="true">
+            <Genie mood="listen" className="w-14" />
+            <span className="flex h-9 flex-1 items-center gap-1.5">
+              {Array.from({ length: 22 }, (_, i) => (
+                <span key={i} className="wave-bar h-full w-1.5 rounded-full bg-chilli" style={nth((i * 7) % 11)} />
+              ))}
+            </span>
+          </div>
+        )}
         <form
           onSubmit={submit}
           className="flex items-center gap-1.5 rounded-2xl border border-[#cfc4be] bg-white p-1.5 shadow-card focus-within:border-ink"
@@ -247,9 +268,9 @@ export function Chat({
               key="send"
               disabled={speaking || !draft.trim()}
               aria-label="Send"
-              className="grid size-11 shrink-0 place-items-center rounded-xl bg-chilli text-white transition-colors hover:bg-chilli-dark disabled:bg-line disabled:text-muted"
+              className="group grid size-11 shrink-0 place-items-center rounded-xl bg-chilli text-white transition-[background-color,scale] hover:bg-chilli-dark enabled:active:scale-90 disabled:bg-line disabled:text-muted"
             >
-              <ArrowUp className="size-5" />
+              <ArrowUp className="size-5 transition-transform group-enabled:group-hover:-translate-y-0.5" />
             </button>
           )}
         </form>

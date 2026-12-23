@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <ShopProvider hasProfile={profile !== null}>
       <ConversationProvider key={user.id} userId={user.id}>
         <div className="flex h-dvh flex-col">
-          <header className="flex shrink-0 items-center justify-between gap-4 bg-turmeric px-4 py-2 lg:px-6">
+          <header style={{ viewTransitionName: "site-header" }} className="flex shrink-0 items-center justify-between gap-4 bg-turmeric px-4 py-2 lg:px-6">
             <Logo href="/chat" />
             {profile && (
               <>

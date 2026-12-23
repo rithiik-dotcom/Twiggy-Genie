@@ -1,19 +1,21 @@
 "use client";
 
-import { Banknote, Check, CreditCard, Smartphone } from "lucide-react";
+import { Banknote, Bike, Check, CreditCard, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { previewOrder } from "@/server/orders";
 import { DEFAULT_PAYMENT, PAYMENT_METHODS, PAYMENT_NAMES, type PaymentMethod } from "@/domain/payment";
 import { call } from "./api";
 import { Bill } from "./bill";
+import { Genie } from "./art/genie";
 import { Dialog } from "./dialog";
+import { nth } from "./motion/text";
 import { useShop, type Order } from "./shop";
 
 type Preview = Awaited<ReturnType<typeof previewOrder>>;
 /** Long enough to see that it worked, before the page changes. */
-const CELEBRATE_MS = 1800;
+const CELEBRATE_MS = 2500;
 
 type Step =
   | { name: "checking" }
@@ -82,7 +84,12 @@ export function useCheckout() {
 
 const PAYMENT_ICONS = { upi: Smartphone, card: CreditCard, cash: Banknote };
 
-const BURST = Array.from({ length: 12 }, (_, i) => ["bg-turmeric", "bg-chilli", "bg-leaf"][i % 3]);
+/** Thrown up in a fan. Fixed numbers, so it looks the same every time. */
+const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
+  x: Math.round(Math.cos((i / 35) * Math.PI) * (5 + ((i * 7) % 6)) * 10) / 10,
+  y: -(4 + ((i * 5) % 7)),
+  colour: ["bg-turmeric", "bg-chilli", "bg-leaf", "bg-[#f7b3bd]"][i % 4],
+}));
 
 export function Checkout({
   step,
@@ -98,6 +105,7 @@ export function Checkout({
     return (
       <Dialog title="Check your order" onClose={close}>
         <div className="space-y-3" role="status" aria-label="Checking your order">
+          <Genie mood="cook" className="mx-auto w-24" />
           <div className="skeleton h-6" />
           <div className="skeleton h-6 w-2/3" />
           <div className="skeleton h-11" />
@@ -118,23 +126,28 @@ export function Checkout({
   if (step.name === "placed") {
     return (
       <Dialog title="Order placed" onClose={close}>
-        <div className="flex flex-col items-center pt-6 pb-2 text-center">
-          <div className="relative grid size-20 place-items-center">
-            {BURST.map((colour, i) => (
+        <div className="@container relative flex flex-col items-center pt-4 pb-2 text-center">
+          <div className="relative">
+            {CONFETTI.map(({ x, y, colour }, i) => (
               <span
                 key={i}
                 aria-hidden="true"
-                className="absolute"
-                style={{ transform: `rotate(${(i * 360) / BURST.length}deg) translateY(-1.5rem)` }}
-              >
-                <span className={`block h-3 w-1.5 animate-burst rounded-full ${colour}`} />
-              </span>
+                className={`confetti absolute top-1/2 left-1/2 h-3 w-2 rounded-[2px] ${colour}`}
+                style={{ ...nth(i), "--x": `${x}rem`, "--y": `${y}rem` } as CSSProperties}
+              />
             ))}
-            <span className="relative grid size-20 animate-pop place-items-center rounded-full bg-leaf text-white">
-              <Check className="size-10" strokeWidth={3} aria-hidden="true" />
+            <Genie mood="happy" className="deal-in w-32" />
+            <span className="absolute -right-3 bottom-1 grid size-12 animate-pop place-items-center rounded-full border-4 border-white bg-leaf text-white">
+              <Check className="size-6" strokeWidth={3.5} aria-hidden="true" />
             </span>
           </div>
-          <p className="mt-6" role="status">{step.restaurant} has your order.</p>
+          <div className="relative mt-4 h-12 w-full overflow-hidden" aria-hidden="true">
+            <span className="road absolute inset-x-0 bottom-0 h-1 rounded-full" />
+            <span className="ride-off absolute bottom-1 left-0">
+              <Bike className="rider-bob size-10 text-chilli" />
+            </span>
+          </div>
+          <p className="mt-4" role="status">{step.restaurant} has your order.</p>
           <Link href="/orders" className="button mt-5 w-full">
             Track your order
           </Link>
@@ -169,10 +182,10 @@ export function Checkout({
         <legend className="sr-only">How would you like to pay?</legend>
         <p className="font-semibold" aria-hidden="true">How would you like to pay?</p>
         <div className="mt-2 grid grid-cols-3 gap-2">
-          {PAYMENT_METHODS.map((method) => {
+          {PAYMENT_METHODS.map((method, i) => {
             const Icon = PAYMENT_ICONS[method];
             return (
-              <label key={method} className="choice relative flex-col justify-center gap-1 px-2 pt-3 text-center text-base leading-tight">
+              <label key={method} style={nth(i + 5)} className="choice deal-in relative flex-col justify-center gap-1 px-2 pt-3 text-center text-base leading-tight">
                 <input
                   type="radio"
                   name="payment"
@@ -180,7 +193,7 @@ export function Checkout({
                   checked={payment === method}
                   onChange={() => setPayment(method)}
                 />
-                <Icon className="size-5" aria-hidden="true" />
+                <Icon key={String(payment === method)} className={`size-5 ${payment === method ? "animate-pop" : ""}`} aria-hidden="true" />
                 {PAYMENT_NAMES[method]}
               </label>
             );
@@ -190,7 +203,7 @@ export function Checkout({
           This is a demo. No real money is taken, and we never ask for card or UPI details.
         </p>
       </fieldset>
-      <button type="button" className="button mt-6 w-full" disabled={busy} onClick={() => place(preview, id)}>
+      <button type="button" className={`button mt-6 w-full ${busy ? "shimmer" : ""}`} disabled={busy} onClick={() => place(preview, id)}>
         {busy ? "Placing your order…" : `Place order, ₹${preview.total}`}
       </button>
     </Dialog>

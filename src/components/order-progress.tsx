@@ -3,6 +3,8 @@
 import { Bike, Check, ChefHat, House, ReceiptText, ThumbsUp } from "lucide-react";
 import { useState } from "react";
 import { call } from "./api";
+import { Genie, type Mood } from "./art/genie";
+import { Digits, Words } from "./motion/text";
 import { useShop, type Order } from "./shop";
 
 const STEPS = [
@@ -29,6 +31,15 @@ const NOTES: Partial<Record<Order["status"], string>> = {
   PREPARING: "It is too late to cancel now.",
 };
 
+const MOODS: Record<Order["status"], Mood> = {
+  PLACED: "wave",
+  ACCEPTED: "happy",
+  PREPARING: "cook",
+  OUT_FOR_DELIVERY: "idle",
+  DELIVERED: "happy",
+  CANCELLED: "lost",
+};
+
 const clock = new Intl.DateTimeFormat("en-IN", {
   hour: "numeric",
   minute: "2-digit",
@@ -44,13 +55,16 @@ export function OrderProgress({ order, detailed = false }: { order: Order; detai
   return (
     <div>
       <div className="flex items-end justify-between gap-4" role="status">
-        <p className={detailed ? "text-2xl leading-tight font-bold" : "leading-tight font-bold"}>
-          {HEADLINES[order.status]}
-        </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <Genie mood={MOODS[order.status]} className={`shrink-0 ${detailed ? "w-16 sm:w-20" : "w-10"}`} />
+          <p key={order.status} className={detailed ? "text-2xl leading-tight font-bold" : "leading-tight font-bold"}>
+            <Words text={HEADLINES[order.status]} />
+          </p>
+        </div>
         {order.minutes_left ? (
           <p className="shrink-0 text-right leading-none">
             <span className={`font-bold tabular-nums ${detailed ? "text-4xl" : "text-2xl"}`}>
-              {order.minutes_left}
+              <Digits text={`${order.minutes_left}`} />
             </span>{" "}
             <span className="text-base">min</span>
           </p>
@@ -67,7 +81,7 @@ export function OrderProgress({ order, detailed = false }: { order: Order; detai
                 {i > 0 && (
                   <span
                     aria-hidden="true"
-                    className={`absolute top-[calc(1rem-2px)] right-1/2 h-1 w-full ${done ? "bg-leaf" : "bg-line"}`}
+                    className={`absolute top-[calc(1rem-2px)] right-1/2 h-1 w-full ${i === reached && status !== "DELIVERED" ? "busy-bar" : done ? "bg-leaf" : "bg-line"}`}
                   />
                 )}
                 <span
@@ -75,7 +89,10 @@ export function OrderProgress({ order, detailed = false }: { order: Order; detai
                   key={i === reached ? "now" : "then"}
                   className={`relative z-10 mx-auto grid size-8 place-items-center rounded-full ${done ? "bg-leaf text-white" : "bg-line text-muted"} ${i === reached && status !== "DELIVERED" ? "animate-pop ring-4 ring-leaf/20" : ""}`}
                 >
-                  {i < reached ? <Check className="size-4" /> : <Icon className="size-4" />}
+                  {i === reached && status !== "DELIVERED" && (
+                    <span className="ping absolute inset-0 rounded-full bg-leaf" aria-hidden="true" />
+                  )}
+                  {i < reached ? <Check className="size-4" /> : <Icon className="relative size-4" />}
                 </span>
                 <span className={detailed ? `mt-2 block leading-tight ${done ? "font-semibold" : "text-muted"}` : "sr-only"}>
                   {label}

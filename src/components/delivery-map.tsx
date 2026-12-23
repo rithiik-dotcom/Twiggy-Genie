@@ -4,6 +4,7 @@ import { Bike, House, Store } from "lucide-react";
 import { useEffect, useState } from "react";
 import { deliveryRoute, rideShare, spotAlong, STREETS, type Spot } from "@/domain/delivery-route";
 import { seeded } from "@/domain/seeded";
+import { nth } from "./motion/text";
 import type { Order } from "./shop";
 
 const TICK_MS = 1000;
@@ -81,7 +82,7 @@ export function DeliveryMap({ order, speed }: { order: Order; speed: number }) {
       >
         <g transform={`rotate(${TILT} 200 90)`}>
           <Town seed={order.restaurant.id} />
-          <polyline {...line} stroke="#2b1613" strokeOpacity="0.35" strokeWidth="3" strokeDasharray="1 7" />
+          <polyline {...line} stroke="#2b1613" strokeOpacity="0.35" strokeWidth="3" strokeDasharray="1 7" className={share === null ? undefined : "route-march"} />
           {share !== null && (
             <polyline
               {...line}
@@ -93,6 +94,16 @@ export function DeliveryMap({ order, speed }: { order: Order; speed: number }) {
               style={{ strokeDashoffset: 1 - share, transition: `stroke-dashoffset ${TICK_MS}ms linear` }}
             />
           )}
+          {order.status === "PREPARING" && (
+            <g className="map-smoke" fill="#fff" stroke="#e9e2de" transform={`translate(${route[0].x} ${route[0].y - 16}) rotate(${-TILT})`}>
+              {[-7, 6, 0].map((x, i) => (
+                <circle key={x} cx={x} cy={-4} r={5} style={nth(i)} />
+              ))}
+            </g>
+          )}
+          {share !== null && (
+            <circle cx={route[route.length - 1].x} cy={route[route.length - 1].y} r="14" className="map-ping" fill="#1c7440" />
+          )}
           <Pin spot={route[0]} Icon={Store} className="text-ink" />
           <Pin spot={route[route.length - 1]} Icon={House} className="text-leaf" />
           {share !== null && (
@@ -103,7 +114,9 @@ export function DeliveryMap({ order, speed }: { order: Order; speed: number }) {
               }}
             >
               <circle r="17" fill="#ffc42e" stroke="#fff" strokeWidth="3" />
-              <Bike x={-10} y={-10} width={20} height={20} color="#2b1613" />
+              <g className="rider-bob">
+                <Bike x={-10} y={-10} width={20} height={20} color="#2b1613" />
+              </g>
             </g>
           )}
         </g>

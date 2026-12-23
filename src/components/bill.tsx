@@ -8,7 +8,7 @@ type BillProps = Pick<Cart, "items" | "total" | "eta_minutes" | "warnings"> & {
 /** What the user agrees to: dishes, total, time, address and any warning. */
 export function Bill({ items, total, eta_minutes, warnings, address }: BillProps) {
   return (
-    <div className="text-base">
+    <div className="receipt text-base">
       <ul className="space-y-1.5">
         {items.map((item) => (
           <li key={item.dish_id} className="flex justify-between gap-4">

@@ -145,6 +145,12 @@ The chat and `/restaurants` start with ideas for the time of day in India: break
 
 The dataset has no photos, so every dish is drawn in code (`src/components/art/dish-art.tsx`).
 
+Motion lives in `src/app/motion.css` and `src/components/motion/`. An element's
+own style is always its final look and only an animation may hide it, so with
+"reduce motion" on, everything simply shows. Only position, size and opacity
+move, scenes stop when they are off screen, and page changes use the browser's
+own view transitions.
+
 ## Genie, the web chat
 
 Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { nth } from "../motion/text";
 import { seeded, type Random } from "@/domain/seeded";
 
 /*
@@ -391,47 +392,60 @@ const THALI_BOWLS = ["#e8a417", "#8a2f12", "#fffaf0", "#3b7d35", "#d9541e"].map(
   },
 );
 
-export function Thali() {
+/** `layOut` puts the pieces on the plate one by one. */
+export function Thali({ layOut = false }: { layOut?: boolean }) {
   const random = seeded("thali");
   const [dal, curry, raita, spinach, sambar] = THALI_BOWLS;
   /** Points inside one of the small bowls. */
   const inside = ({ x, y }: { x: number; y: number }, count: number, gap: number) =>
     scatter(random, count, 11, gap).map(([a, b]): Point => [round(a - 100 + x), round(b - 100 + y)]);
   return (
-    <>
-      <Steel r={92} />
-      {THALI_BOWLS.map((bowl) => (
-        <Katori key={bowl.food} r={18.5} {...bowl} />
-      ))}
-      <g strokeLinecap="round">
-        <path d={strokes(random, inside(dal, 16, 4), 1.6)} stroke="#ffd76a" strokeWidth="2.2" />
-        <path d={strokes(random, inside(dal, 5, 7), 4)} stroke="#b8321a" strokeWidth="1.3" />
-        <path d={strokes(random, inside(raita, 9, 5), 2.4)} stroke="#8fc06a" strokeWidth="1.5" />
-        <path d={strokes(random, inside(sambar, 7, 6), 3.4)} stroke="#f7b23c" strokeWidth="2" />
+    <g className={layOut ? "lay-out" : undefined}>
+      <g className="thali-plate">
+        <Steel r={92} />
       </g>
-      <Balls at={inside(curry, 7, 7.5)} r={3.6} colour="#a86a2a" light="#deb06a" />
-      <Chunks at={inside(spinach, 5, 9)} size={6.4} colour="#e6cf98" light="#fffaf0" soft={0.15} />
-      <g>
+      {THALI_BOWLS.map((bowl, i) => (
+        <g key={bowl.food} className="thali-piece" style={nth(i)}>
+          <Katori r={18.5} {...bowl} />
+        </g>
+      ))}
+      <g className="thali-piece" style={nth(5)}>
+        <g strokeLinecap="round">
+          <path d={strokes(random, inside(dal, 16, 4), 1.6)} stroke="#ffd76a" strokeWidth="2.2" />
+          <path d={strokes(random, inside(dal, 5, 7), 4)} stroke="#b8321a" strokeWidth="1.3" />
+          <path d={strokes(random, inside(raita, 9, 5), 2.4)} stroke="#8fc06a" strokeWidth="1.5" />
+          <path d={strokes(random, inside(sambar, 7, 6), 3.4)} stroke="#f7b23c" strokeWidth="2" />
+        </g>
+        <Balls at={inside(curry, 7, 7.5)} r={3.6} colour="#a86a2a" light="#deb06a" />
+        <Chunks at={inside(spinach, 5, 9)} size={6.4} colour="#e6cf98" light="#fffaf0" soft={0.15} />
         {[dal, curry, sambar].map(({ x, y, food }) => (
           <g key={food} transform={`translate(${x + 2} ${y + 3}) scale(0.42)`}>
             <Coriander at={[[0, 0]]} />
           </g>
         ))}
       </g>
-      <Flatbread x={67} y={124} r={31} seed={random()} />
-      <g transform="translate(20 18)">
-        <circle cx="103" cy="105" r="29" fill="#1c0b05" opacity="0.2" />
-        <circle cx="100" cy="100" r="29" fill="#e2d5bd" />
-        <circle cx="98.5" cy="98" r="26.5" fill="#f1e8d5" />
-        <g strokeWidth="1.7" strokeLinecap="round">
-          <path d={strokes(random, scatter(random, 150, 25), 4.4)} stroke="#d9caac" />
-          <path d={strokes(random, scatter(random, 190, 25), 4.4)} stroke="#fffdf8" />
-          <path d={strokes(random, scatter(random, 12, 22, 6), 2.4)} stroke="#7a4a1c" strokeWidth="1" />
+      <g className="thali-piece" style={nth(6)}>
+        <Flatbread x={67} y={124} r={31} seed={random()} />
+      </g>
+      <g className="thali-piece" style={nth(8)}>
+        <g transform="translate(20 18)">
+          <circle cx="103" cy="105" r="29" fill="#1c0b05" opacity="0.2" />
+          <circle cx="100" cy="100" r="29" fill="#e2d5bd" />
+          <circle cx="98.5" cy="98" r="26.5" fill="#f1e8d5" />
+          <g strokeWidth="1.7" strokeLinecap="round">
+            <path d={strokes(random, scatter(random, 150, 25), 4.4)} stroke="#d9caac" />
+            <path d={strokes(random, scatter(random, 190, 25), 4.4)} stroke="#fffdf8" />
+            <path d={strokes(random, scatter(random, 12, 22, 6), 2.4)} stroke="#7a4a1c" strokeWidth="1" />
+          </g>
         </g>
       </g>
-      <Lemon x={100} y={162} />
-      <Balls at={[[150, 148]]} r={12} colour="#6d2a0d" light="#a14a1b" />
-    </>
+      <g className="thali-piece" style={nth(10)}>
+        <Lemon x={100} y={162} />
+      </g>
+      <g className="thali-piece" style={nth(11)}>
+        <Balls at={[[150, 148]]} r={12} colour="#6d2a0d" light="#a14a1b" />
+      </g>
+    </g>
   );
 }
 
@@ -773,8 +787,14 @@ export function DishArt({ name, className = "" }: { name: string; className?: st
       className={className}
       style={{ background }}
       aria-hidden="true"
+      data-art
     >
-      {draw(seeded(dish))}
+      <g className="dish">{draw(seeded(dish))}</g>
+      <g className="dish-steam" fill="none" stroke="#fff" strokeWidth="6" strokeLinecap="round">
+        {["M70 92c-9-10 8-18-1-31", "M100 86c-10-11 9-20-1-34", "M130 92c-9-10 8-18-1-31"].map((path, i) => (
+          <path key={path} d={path} style={nth(i)} />
+        ))}
+      </g>
     </svg>
   );
 }

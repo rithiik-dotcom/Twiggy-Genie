@@ -10,6 +10,7 @@ import type { Profile } from "@/server/profiles";
 import { call } from "./api";
 import { DishArt } from "./art/dish-art";
 import { allergenName } from "./food-marks";
+import { nth } from "./motion/text";
 import { useShop } from "./shop";
 
 const DIET_CHOICES: Record<Diet, { label: string; hint: string; dish: string }> = {
@@ -66,12 +67,13 @@ export function ProfileForm({ profile, ask }: { profile: Profile | null; ask: st
       <fieldset>
         <legend className="text-xl font-bold">What do you eat?</legend>
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {DIETS.map((diet) => {
+          {DIETS.map((diet, i) => {
             const { label, hint, dish } = DIET_CHOICES[diet];
             return (
               <label
                 key={diet}
-                className="cursor-pointer overflow-hidden rounded-2xl border-2 border-line leading-snug transition-colors hover:border-ink/50 has-checked:border-ink has-checked:bg-turmeric-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                style={nth(i + 3)}
+                className="deal-in group cursor-pointer overflow-hidden rounded-2xl border-2 border-line leading-snug transition-[border-color,background-color,scale] has-checked:scale-[1.03] hover:border-ink/50 has-checked:border-ink has-checked:bg-turmeric-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
               >
                 <DishArt name={dish} className="h-20 w-full" />
                 <span className="block px-3 pt-2.5 pb-2">
@@ -91,8 +93,8 @@ export function ProfileForm({ profile, ask }: { profile: Profile | null; ask: st
         <legend className="text-xl font-bold">Anything you are allergic to?</legend>
         <p className="mt-1 text-muted">Dishes with these can never be added to your cart.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          {ALLERGENS.map((allergen) => (
-            <label key={allergen} className="choice capitalize">
+          {ALLERGENS.map((allergen, i) => (
+            <label key={allergen} className="choice deal-in capitalize" style={nth(i + 5)}>
               <input
                 type="checkbox"
                 name="allergens"
