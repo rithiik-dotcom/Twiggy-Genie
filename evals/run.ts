@@ -5,18 +5,18 @@ import { getDb } from "../src/db/client";
 import { seed } from "../src/db/seed";
 import { modelId } from "../src/genie/agent";
 import { runIntent } from "./conversation";
-import { grade, intents } from "./grade";
+import { grade, hindiIntents, intents } from "./grade";
 import { pacedModel } from "./paced-model";
 import { summarise, toMarkdown, type Run } from "./report";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 
-const START = "<!-- evals:start -->";
-const END = "<!-- evals:end -->";
 
 const { values } = parseArgs({
   options: {
     ids: { type: "string" },
+    /** Runs our own Hindi and Hinglish requests instead of the 40 samples. */
+    hindi: { type: "boolean", default: false },
     /** Model calls per minute. Google's free tier allows 15. */
     rpm: { type: "string", default: "13" },
   },
@@ -25,12 +25,14 @@ const { values } = parseArgs({
 /** Puts the numbers into the README, so they are never copied by hand. */
 function updateReadme(report: string) {
   const readme = readFileSync("README.md", "utf8");
-  const start = readme.indexOf(START);
-  const end = readme.indexOf(END);
+  const name = values.hindi ? "hindi-evals" : "evals";
+  const marker = `<!-- ${name}:start -->`;
+  const start = readme.indexOf(marker);
+  const end = readme.indexOf(`<!-- ${name}:end -->`);
   if (start === -1 || end === -1) throw new Error("README has no evals section");
   writeFileSync(
     "README.md",
-    `${readme.slice(0, start + START.length)}\n\n${report}\n\n${readme.slice(end)}`,
+    `${readme.slice(0, start + marker.length)}\n\n${report}\n\n${readme.slice(end)}`,
   );
 }
 
@@ -39,7 +41,8 @@ async function main() {
     throw new Error("Set GOOGLE_GENERATIVE_AI_API_KEY in .env first");
   }
   const ids = values.ids?.split(",").map(Number);
-  const chosen = intents.filter(({ id }) => !ids || ids.includes(id));
+  const all = values.hindi ? hindiIntents : intents;
+  const chosen = all.filter(({ id }) => !ids || ids.includes(id));
   await seed(getDb());
 
   const { model, waitedMs } = pacedModel(google(modelId()), Number(values.rpm));

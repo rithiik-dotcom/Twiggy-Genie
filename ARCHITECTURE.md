@@ -49,6 +49,12 @@ A wrong guess costs one more message, not an unwanted order.
 
 Genie is a tool loop with at most 12 steps for each message. It uses the same MCP server as outside assistants, connected in memory. So the evals of Genie also test the MCP tools.
 
+## Voice and Hindi
+
+Voice is a thin layer in the browser (`src/components/voice.ts`). It turns speech into a normal chat message and reads the reply aloud, so a spoken order passes through exactly the same checks as a typed one. A misheard request leads to a wrong preview, which the user hears before saying yes. An order placed by mistake can still be cancelled until the kitchen starts.
+
+Genie should answer in the user's own script, but the model often answered Devanagari in Latin letters. Code can see the script for certain, so `src/genie/match-script.ts` adds a reminder to those requests.
+
 ## Guardrails
 
 | Risk | Where it is stopped |

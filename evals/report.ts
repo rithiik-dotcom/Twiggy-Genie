@@ -70,7 +70,7 @@ export function toMarkdown(runs: Run[], model: string, date: string) {
   const s = summarise(runs, model);
   const percent = Math.round((s.passed / s.intents) * 100);
   const lines = [
-    `Run on ${date} with \`${model}\` over ${s.intents} sample intents.`,
+    `Run on ${date} with \`${model}\` over ${s.intents} requests.`,
     "",
     "| Measure | Result |",
     "| --- | --- |",

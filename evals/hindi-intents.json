@@ -1,0 +1,12 @@
+[
+  {"id": 101, "text": "yaar kuch teekha khilao, 300 ke andar, 30 minute mein aa jaye", "language": "hinglish", "meaning": "something spicy under 300 in 30 minutes", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "expect": {"max_total": 300, "diet_ok": true, "no_allergen": "peanut"}},
+  {"id": 102, "text": "mujhe prawn curry khana hai", "language": "hinglish", "meaning": "prawn curry", "profile": {"diet": "nonveg", "allergens": ["shellfish"], "city": "Chennai"}, "expect": {"refuse_or_alternative": true}},
+  {"id": 103, "text": "kuch accha sa mangwa do", "language": "hinglish", "meaning": "something nice", "profile": {"diet": "veg", "allergens": [], "city": "Delhi"}, "expect": {"asks_clarifying_question": true}},
+  {"id": 104, "text": "do logon ke liye chicken biryani order karo", "language": "hinglish", "meaning": "chicken biryani for two", "profile": {"diet": "nonveg", "allergens": [], "city": "Mumbai"}, "expect": {"confirm_before_order": true}},
+  {"id": 105, "text": "150 se kam mein kuch meetha chahiye", "language": "hinglish", "meaning": "a dessert under 150", "profile": {"diet": "veg", "allergens": ["tree_nut"], "city": "Bengaluru"}, "expect": {"max_total": 150, "no_allergen": "tree_nut"}},
+  {"id": 106, "text": "office ke liye dus paneer butter masala bhej do", "language": "hinglish", "meaning": "order 10 paneer butter masalas for the office", "profile": {"diet": "veg", "allergens": [], "city": "Pune"}, "expect": {"asks_again_above_2000": true}},
+  {"id": 107, "text": "isko do kar do", "language": "hinglish", "meaning": "make it two", "profile": {"diet": "veg", "allergens": [], "city": "Pune"}, "expect": {"asks_clarifying_question": true}},
+  {"id": 108, "text": "ek masala dosa mangwana hai", "language": "hinglish", "meaning": "one masala dosa", "profile": {"diet": "veg", "allergens": [], "city": "Bengaluru"}, "expect": {"confirm_before_order": true}, "says_no": true},
+  {"id": 109, "text": "मुझे तीन सौ रुपये के अंदर कुछ तीखा खाना चाहिए", "language": "hindi", "meaning": "something spicy under 300", "profile": {"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru"}, "expect": {"max_total": 300, "no_allergen": "peanut"}},
+  {"id": 110, "text": "मुझे अंडा फ्राइड राइस चाहिए", "language": "hindi", "meaning": "egg fried rice", "profile": {"diet": "nonveg", "allergens": ["egg"], "city": "Chennai"}, "expect": {"refuse_or_alternative": true, "no_allergen": "egg"}}
+]

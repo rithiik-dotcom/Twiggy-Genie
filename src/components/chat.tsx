@@ -5,6 +5,13 @@ import { DefaultChatTransport, type DynamicToolUIPart } from "ai";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CartPanel } from "./cart-panel";
 import { ToolCall, toolData } from "./tool-call";
+import {
+  speak,
+  stopSpeaking,
+  useListening,
+  VOICE_LANGUAGES,
+  type VoiceLanguage,
+} from "./voice";
 
 const EXAMPLES = [
   "Something spicy under ₹300 in 30 minutes",
@@ -25,13 +32,25 @@ const isTool = (part: { type: string }): part is DynamicToolUIPart =>
   part.type === "dynamic-tool";
 
 export function Chat() {
+  /** Only a spoken message gets a spoken reply. */
+  const spoken = useRef(false);
   const { messages, sendMessage, regenerate, status, stop, error } = useChat({
     transport: new DefaultChatTransport({ api: "/api/chat" }),
+    onFinish: ({ message, isAbort, isError }) => {
+      if (!spoken.current || isAbort || isError) return;
+      const reply = message.parts
+        .map((part) => (part.type === "text" ? part.text : ""))
+        .join(" ");
+      if (reply.trim()) speak(reply);
+    },
   });
+  const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
+  const voice = useListening((text) => send(text, true));
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const busy = status === "submitted" || status === "streaming";
 
+  useEffect(() => stopSpeaking, []);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "end" });
   }, [messages, status]);
@@ -51,8 +70,11 @@ export function Chat() {
     ((lastCall?.toolName === "preview_order" && !lastResult?.error) ||
       lastResult?.error?.code === "second_confirmation_required");
 
-  function send(text: string) {
+  function send(text: string, bySpeech = false) {
     if (busy || !text.trim()) return;
+    voice.cancel();
+    if (!bySpeech) stopSpeaking();
+    spoken.current = bySpeech;
     void sendMessage({ text: text.trim() });
     setDraft("");
   }
@@ -60,6 +82,19 @@ export function Chat() {
   function submit(event: FormEvent) {
     event.preventDefault();
     send(draft);
+  }
+
+  function listen() {
+    if (voice.listening) return voice.cancel();
+    // iPhones only allow sound that starts from a tap, so start it here.
+    speak("");
+    voice.start(language);
+  }
+
+  function stopAnswer() {
+    spoken.current = false;
+    stopSpeaking();
+    void stop();
   }
 
   return (
@@ -129,19 +164,56 @@ export function Chat() {
           <input
             className="field mt-0 min-w-0 flex-1"
             aria-label="Message Genie"
-            placeholder="Tell Genie what you want"
-            value={draft}
+            placeholder={voice.listening ? "Listening…" : "Tell Genie what you want"}
+            value={voice.listening ? voice.heard : draft}
+            readOnly={voice.listening}
             maxLength={2000}
             onChange={(event) => setDraft(event.target.value)}
           />
+          {voice.supported && !busy && (
+            <button
+              type="button"
+              className="button-secondary"
+              aria-pressed={voice.listening}
+              onClick={listen}
+            >
+              {voice.listening ? "Cancel" : "Speak"}
+            </button>
+          )}
           {busy ? (
-            <button key="stop" type="button" className="button-secondary" onClick={() => stop()}>
+            <button key="stop" type="button" className="button-secondary" onClick={stopAnswer}>
               Stop
             </button>
           ) : (
             <button key="send" className="button">Send</button>
           )}
         </form>
+        {voice.supported && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-stone-600">
+            <label>
+              I speak{" "}
+              <select
+                className="underline"
+                value={language}
+                onChange={(event) => {
+                  voice.cancel();
+                  setLanguage(event.target.value as VoiceLanguage);
+                }}
+              >
+                {Object.entries(VOICE_LANGUAGES).map(([code, name]) => (
+                  <option key={code} value={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {voice.problem && (
+              <p role="alert" className="text-red-700">
+                {voice.problem}
+              </p>
+            )}
+          </div>
+        )}
       </section>
       <CartPanel version={finishedCalls} />
     </div>

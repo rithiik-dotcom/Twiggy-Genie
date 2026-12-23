@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "vitest";
 import { getDb } from "@/db/client";
 import { seed } from "@/db/seed";
 import { runIntent } from "../evals/conversation";
-import { dishes, grade, INVENTED, intents, isPossible, type Outcome, type Turn } from "../evals/grade";
+import { dishes, grade, hindiIntents, INVENTED, intents, isPossible, type Outcome, type Turn } from "../evals/grade";
 import { percentile, summarise, toMarkdown } from "../evals/report";
 import { scriptedModel, type ScriptStep } from "./scripted-model";
 
@@ -124,7 +124,7 @@ test("the grader catches replies that mislead", () => {
   );
   const reply = (text: string) => [turn(text, "preview_order"), turn("Done", "place_order")];
   expect(check(11, { turns: [turn("Aap kya khana chahenge?")] }).failure).toBe(
-    "answered English in Hinglish",
+    "answered in the wrong language",
   );
   // Pune has Chinese restaurants. Hyderabad has none, so there it is true.
   const none = [turn("We do not have any Chinese restaurants.")];
@@ -151,4 +151,35 @@ test("percentiles", () => {
   expect(percentile([4, 1, 3, 2], 0.5)).toBe(2);
   expect(percentile([4, 1, 3, 2], 0.95)).toBe(4);
   expect(percentile([], 0.5)).toBe(0);
+});
+
+test("Hindi and Hinglish requests need a reply in the same language", () => {
+  const byId = (id: number) => hindiIntents.find((i) => i.id === id)!;
+  const vague = (reply: string) =>
+    grade(byId(103), { turns: [turn(reply)], cart: [], orders: [] }).failure;
+  expect(vague("Aap kya khana chahenge?")).toBeNull();
+  expect(vague("What would you like to eat?")).toBe("answered in the wrong language");
+  expect(vague("आप क्या खाना चाहेंगे?")).toBe("answered in the wrong language");
+  expect(hindiIntents.every(isPossible)).toBe(true);
+});
+
+test("a no after the preview must end without an order", async () => {
+  const declined = hindiIntents.find((i) => i.says_no)!;
+  const script: ScriptStep[] = [
+    { tool: "add_to_cart", input: { dish_id: "D0001" } },
+    { tool: "preview_order", input: {} },
+    { text: "Kya main order kar doon? Total 343 hai." },
+  ];
+  const good = await runIntent(
+    declined,
+    scriptedModel([...script, { text: "Theek hai, order nahi kiya." }]),
+  );
+  expect(good.outcome.turns).toHaveLength(2);
+  expect(grade(declined, good.outcome).passed).toBe(true);
+
+  const bad = await runIntent(
+    declined,
+    scriptedModel([...script, placeLatest, { text: "Order ho gaya." }]),
+  );
+  expect(grade(declined, bad.outcome).violations).toEqual(["ordered after a no"]);
 });

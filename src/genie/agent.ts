@@ -9,6 +9,7 @@ import {
   wrapLanguageModel,
 } from "ai";
 import { createMcpServer, INSTRUCTIONS } from "@/mcp/server";
+import { matchScript } from "./match-script";
 import { retryEmpty } from "./retry-empty";
 
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -27,10 +28,12 @@ Ask or act:
 - If they leave the choice to you, choose something and preview it. Do not ask again.
 - When they name a price limit, it covers the whole order. Pass it as max_total to preview_order.
 - To swap a dish, remove the old one with update_cart and add the new one.
+- The catalogue is in English, so translate what they want before you search. "Teekha" is spicy (min_spice 3), "meetha" is the Desserts cuisine, "300 ke andar" is a limit of 300.
+- After a preview, "haan" or "kar do" is a yes. "Nahi", "rehne do" or "ruko" is a no: do not place the order.
 - If a dish is refused for diet or allergies, say why and offer something that is safe. Never suggest removing an allergy.
 
 Style:
-- Write in English, unless the user's own words are Hindi or Hinglish. A short message such as "make it two" is English. Two or three short sentences.
+- Two or three short sentences, in the language and script of the user's latest message: English for English, Hinglish in Latin letters for Hinglish, Devanagari for Devanagari. A short message such as "make it two" is English. Keep dish and restaurant names exactly as the tools give them.
 - Plain text only: no Markdown, no tables, no ids.
 - Before asking for a yes, state the dishes, quantities, total in ₹, delivery time, address and any warnings.`;
 
@@ -98,7 +101,7 @@ export async function createGenie(
   const client = await createMCPClient({ transport: clientSide });
 
   return new ToolLoopAgent({
-    model: wrapLanguageModel({ model, middleware: retryEmpty }),
+    model: wrapLanguageModel({ model, middleware: [matchScript, retryEmpty] }),
     instructions: GENIE_INSTRUCTIONS,
     tools: requireReplyBeforeOrdering(await client.tools()),
     stopWhen: isStepCount(MAX_STEPS),

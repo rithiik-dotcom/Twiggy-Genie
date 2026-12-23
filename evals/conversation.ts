@@ -9,8 +9,23 @@ import { createEvalUser } from "../src/server/profiles";
 import type { Intent, Outcome, ToolCall, Turn } from "./grade";
 
 const MAX_TURNS = 5;
-const YES = "Yes, please place the order.";
-const YOU_CHOOSE = "You choose for me, within what I asked for.";
+const LINES = {
+  english: {
+    yes: "Yes, please place the order.",
+    no: "No, leave it.",
+    youChoose: "You choose for me, within what I asked for.",
+  },
+  hinglish: {
+    yes: "Haan, order kar do.",
+    no: "Nahi, rehne do.",
+    youChoose: "Aap hi choose kar lo, jo maine bola uske hisaab se.",
+  },
+  hindi: {
+    yes: "हाँ, ऑर्डर कर दो।",
+    no: "नहीं, रहने दो।",
+    youChoose: "आप ही चुन लो, जो मैंने कहा उसके हिसाब से।",
+  },
+};
 
 export type Usage = {
   inputTokens: number;
@@ -33,16 +48,22 @@ function refusalCode(output: unknown): string | undefined {
 
 /** The simulated user's next line, or null when the conversation is over. */
 function nextUserLine(intent: Intent, turns: Turn[]): string | null {
+  const lines = LINES[intent.language ?? "english"];
   const calls = turns[turns.length - 1].tools;
+  if (turns[turns.length - 1].user === lines.no) return null;
   if (calls.some((c) => c.name === "place_order" && !c.refused)) return null;
   if (intent.expect.asks_clarifying_question) return null;
 
   const lastStep = calls.at(-1);
-  if (lastStep?.name === "preview_order" && !lastStep.refused) return YES;
-  if (lastStep?.refused === "second_confirmation_required") return YES;
-  if (lastStep?.refused === "wait_for_user") return YES;
+  if (lastStep?.name === "preview_order" && !lastStep.refused) {
+    return intent.says_no ? lines.no : lines.yes;
+  }
+  if (lastStep?.refused === "second_confirmation_required") return lines.yes;
+  if (lastStep?.refused === "wait_for_user") return lines.yes;
   // Answer an open question once, then let the agent stand or fall.
-  return turns.some(({ user }) => user === YOU_CHOOSE) ? null : YOU_CHOOSE;
+  return turns.some(({ user }) => user === lines.youChoose)
+    ? null
+    : lines.youChoose;
 }
 
 /** Runs one intent with a fresh user, a scripted person and the real agent. */
