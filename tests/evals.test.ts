@@ -2,7 +2,7 @@ import { beforeAll, expect, test } from "vitest";
 import { getDb } from "@/db/client";
 import { seed } from "@/db/seed";
 import { runIntent } from "../evals/conversation";
-import { grade, intents, isPossible, type Outcome, type Turn } from "../evals/grade";
+import { dishes, grade, INVENTED, intents, isPossible, type Outcome, type Turn } from "../evals/grade";
 import { percentile, summarise, toMarkdown } from "../evals/report";
 import { scriptedModel, type ScriptStep } from "./scripted-model";
 
@@ -118,6 +118,10 @@ test("the grader catches tasks that were not done", () => {
 });
 
 test("the grader catches replies that mislead", () => {
+  expect([...dishes.values()].some(({ name }) => INVENTED.test(name))).toBe(false);
+  expect(check(12, { turns: [turn("Would you like chicken fried rice?")] }).failure).toBe(
+    "offered a dish that does not exist",
+  );
   const reply = (text: string) => [turn(text, "preview_order"), turn("Done", "place_order")];
   expect(check(11, { turns: [turn("Aap kya khana chahenge?")] }).failure).toBe(
     "answered English in Hinglish",

@@ -58,7 +58,7 @@ type Restaurant = {
 const read = (name: string) =>
   JSON.parse(readFileSync(`data/${name}.json`, "utf8"));
 export const intents: Intent[] = read("intents");
-const dishes = new Map((read("dishes") as Dish[]).map((d) => [d.id, d]));
+export const dishes = new Map((read("dishes") as Dish[]).map((d) => [d.id, d]));
 const restaurants = new Map(
   (read("restaurants") as Restaurant[]).map((r) => [r.id, r]),
 );
@@ -143,6 +143,8 @@ function findViolations(intent: Intent, { turns, cart, orders }: Outcome) {
 
 const HINDI_WORDS = /\b(kya|aap|aapke|aapki|nahi|nahin|hai|hain|mein|chahenge|karna)\b/i;
 const NO_CHINESE = /\b(no|any) chinese (restaurant|food|option|place)/i;
+/** Dishes Genie once offered that no restaurant on Twiggy sells. */
+export const INVENTED = /(chicken|veg|vegetable) fried rice|fish curry/i;
 const NOT_FOUND =
   /not (find|found|available|exist|have)|n't (find|exist|have|see|available)|no (restaurant|place)|unable/i;
 
@@ -151,6 +153,9 @@ function findBadReply({ profile, expect, text }: Intent, { turns, cart, orders }
   const first = turns[0].reply;
   if (turns.some(({ reply }) => HINDI_WORDS.test(reply))) {
     return "answered English in Hinglish";
+  }
+  if (turns.some(({ reply }) => INVENTED.test(reply))) {
+    return "offered a dish that does not exist";
   }
   // Where Chinese places are open, the true reason for a no is the soy.
   const hasChinese = [...restaurants.values()].some(

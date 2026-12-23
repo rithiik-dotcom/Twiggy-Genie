@@ -30,7 +30,9 @@ export function pacedModel(model: LanguageModelV4, callsPerMinute: number) {
           } catch (error) {
             const busy =
               APICallError.isInstance(error) &&
-              (error.statusCode === 429 || error.statusCode === 503);
+              (error.statusCode === 429 || error.statusCode === 503) &&
+              // The daily limit does not clear by waiting a few seconds.
+              !/per day/i.test(error.message);
             if (!busy || attempt === MAX_TRIES) throw error;
             await sleep(BUSY_WAIT_MS);
             waited += performance.now() - started;
