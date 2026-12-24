@@ -47,7 +47,7 @@ export function Bill({ items, total, eta_minutes, warnings, address }: BillProps
         )}
       </div>
       {warnings.map((warning) => (
-        <p key={warning} className="mt-3 flex gap-2 rounded-xl bg-turmeric-soft px-3 pt-2.5 pb-2">
+        <p key={warning} className="mt-3 flex gap-2 rounded-xl bg-brand-soft px-3 pt-2.5 pb-2">
           <TriangleAlert className="mt-1 size-4 shrink-0" aria-hidden="true" /> {warning}
         </p>
       ))}

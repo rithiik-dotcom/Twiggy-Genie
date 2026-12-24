@@ -20,13 +20,13 @@ export default async function ConnectPage() {
       <main className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-3xl px-4 py-8 sm:py-10">
           <div className="mb-6 flex items-center" aria-hidden="true">
-            <span className="deal-in grid size-16 place-items-center rounded-2xl bg-ink text-white">
+            <span className="deal-in grid size-16 place-items-center rounded-2xl bg-night text-white">
               <Bot className="size-9" />
             </span>
             <svg viewBox="0 0 180 40" className="mx-3 w-36 overflow-visible">
-              <path d="M0 20 C 60 -12, 120 52, 180 20" fill="none" stroke="#e9e2de" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 10" />
+              <path d="M0 20 C 60 -12, 120 52, 180 20" fill="none" stroke="var(--color-line)" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 10" />
               {[0, 1, 2].map((i) => (
-                <circle key={i} r="7" className="signal" style={nth(i)} fill={["#cc2a1a", "#ffc42e", "#1c7440"][i]} />
+                <circle key={i} r="7" className="signal" style={nth(i)} fill={["var(--action)", "var(--brand)", "#1c7440"][i]} />
               ))}
             </svg>
             <Genie mood="wave" className="deal-in w-20" />

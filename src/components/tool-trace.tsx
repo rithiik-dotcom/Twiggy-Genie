@@ -98,7 +98,7 @@ export function ToolTrace({ part }: { part: DynamicToolUIPart }) {
       <summary className="flex min-h-8 list-none items-center gap-2 rounded-lg hover:text-ink [&::-webkit-details-marker]:hidden">
         <Icon
           aria-hidden="true"
-          className={`size-4 shrink-0 ${!result ? "animate-spin" : result.error ? "text-[#a86400]" : "text-leaf"}`}
+          className={`size-4 shrink-0 ${!result ? "animate-spin" : result.error ? "text-honey" : "text-leaf"}`}
         />
         <span className="min-w-0 truncate pt-0.5 group-open:whitespace-normal">
           <span className="font-medium">{label}</span>

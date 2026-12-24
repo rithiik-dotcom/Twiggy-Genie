@@ -6,6 +6,7 @@ import { AskForm } from "@/components/ask-form";
 import { Bill } from "@/components/bill";
 import { VegMark } from "@/components/food-marks";
 import { Logo } from "@/components/logo";
+import { LookButton } from "@/components/look";
 import { Genie } from "@/components/art/genie";
 import { InView } from "@/components/motion/in-view";
 import { Page } from "@/components/motion/page";
@@ -74,17 +75,20 @@ export default async function Home() {
   if (await getPageUser()) redirect("/chat");
   return (
     <Page>
-      <div className="relative overflow-hidden bg-turmeric">
+      <div className="relative overflow-hidden bg-brand">
         <header className="relative z-10 mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4 sm:px-8">
           <Logo />
-          <nav aria-label="Account" className="flex items-center gap-1">
-            <Link href="/login" className="flex min-h-11 items-center rounded-xl px-4 pt-0.5 font-semibold hover:bg-ink/8">
-              Log in
-            </Link>
-            <Link href="/signup" className="hidden min-h-11 items-center rounded-xl bg-ink px-5 pt-0.5 font-semibold text-white hover:bg-black sm:flex">
-              Sign up
-            </Link>
-          </nav>
+          <div className="flex items-center gap-1">
+            <LookButton />
+            <nav aria-label="Account" className="flex items-center gap-1">
+              <Link href="/login" className="flex min-h-11 items-center rounded-xl px-4 pt-0.5 font-semibold hover:bg-ink/8">
+                Log in
+              </Link>
+              <Link href="/signup" className="hidden min-h-11 items-center rounded-xl bg-night px-5 pt-0.5 font-semibold text-white hover:bg-black sm:flex">
+                Sign up
+              </Link>
+            </nav>
+          </div>
         </header>
         <div className="relative z-10 mx-auto max-w-7xl px-4 pt-8 pb-80 sm:px-8 sm:pb-[27rem] lg:pt-20 lg:pb-32">
           <div className="lg:max-w-[36rem]">
@@ -126,7 +130,7 @@ export default async function Home() {
         ))}
       </div>
 
-      <div className="overflow-hidden bg-ink py-5" aria-hidden="true">
+      <div className="overflow-hidden bg-band py-5" aria-hidden="true">
         <div className="belt flex">
           {[...BELT, ...BELT].map((name, i) => (
             <div key={i} className="group mr-4 flex shrink-0 items-center gap-3 rounded-full bg-white/10 py-2 pr-6 pl-2 text-lg font-semibold text-white">
@@ -153,7 +157,7 @@ export default async function Home() {
           {/* A short play: ask, wait, see the bill, say yes. */}
           <InView>
             <figure className="rounded-3xl bg-surface p-4 sm:p-6">
-              <div className="scene-step ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-ink px-4 pt-2.5 pb-2 text-white" style={at(0.2)}>
+              <div className="scene-step ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-night px-4 pt-2.5 pb-2 text-white" style={at(0.2)}>
                 Ek masala dosa, 300 ke andar
               </div>
               <div className="mt-5 flex items-end gap-3">
@@ -161,7 +165,7 @@ export default async function Home() {
                 <div className="relative">
                   <p className="scene-wait absolute bottom-1 left-0 flex gap-1.5 opacity-0" style={at(0.8)} aria-hidden="true">
                     {[0, 1, 2].map((i) => (
-                      <span key={i} className="size-2.5 rounded-full bg-turmeric" />
+                      <span key={i} className="size-2.5 rounded-full bg-accent" />
                     ))}
                   </p>
                   <p className="scene-step max-w-md" style={at(1.7)}>
@@ -177,10 +181,10 @@ export default async function Home() {
                   <Bill {...EXAMPLE_BILL} />
                 </div>
               </div>
-              <div className="scene-step mt-5 ml-auto w-fit rounded-2xl rounded-br-md bg-ink px-4 pt-2.5 pb-2 text-white" style={at(3.4)}>
+              <div className="scene-step mt-5 ml-auto w-fit rounded-2xl rounded-br-md bg-night px-4 pt-2.5 pb-2 text-white" style={at(3.4)}>
                 Haan
               </div>
-              <p className="scene-step mt-4 flex w-fit items-center gap-2 rounded-full bg-leaf py-2 pr-5 pl-3 font-semibold text-white" style={at(4.1)}>
+              <p className="scene-step mt-4 flex w-fit items-center gap-2 rounded-full bg-leaf-fill py-2 pr-5 pl-3 font-semibold text-white" style={at(4.1)}>
                 <CircleCheck className="size-5" aria-hidden="true" /> Order placed
               </p>
               <figcaption className="mt-4 text-base text-muted">An example conversation</figcaption>
@@ -188,7 +192,7 @@ export default async function Home() {
           </InView>
         </section>
 
-        <section className="bg-ink text-white">
+        <section className="bg-band text-white">
           <div className="mx-auto max-w-7xl px-4 py-16 sm:px-8 lg:py-24">
             <h2 className="max-w-2xl text-4xl leading-tight sm:text-5xl">
               Safe, even when the assistant is wrong
@@ -201,13 +205,13 @@ export default async function Home() {
               <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
                 {RULES.map(({ Icon, title, text }, i) => (
                   <div key={title} className="rise-in" style={nth(i * 2)}>
-                    <Icon className="size-7 text-turmeric" aria-hidden="true" />
+                    <Icon className="size-7 text-accent" aria-hidden="true" />
                     <dt className="mt-3 text-xl font-bold">{title}</dt>
                     <dd className="mt-1 text-white/80">{text}</dd>
                   </div>
                 ))}
               </dl>
-              <div className="self-start rounded-3xl bg-white p-5 text-ink">
+              <div className="self-start rounded-3xl bg-paper p-5 text-ink">
                 <p className="font-bold">Vegetarian, allergic to peanut</p>
                 <ul className="mt-2 divide-y divide-line">
                   {BLOCKED.map(({ name, type, reason }, i) => (
@@ -248,13 +252,13 @@ export default async function Home() {
           </div>
           <InView>
             <div className="relative mx-auto mb-6 flex w-fit items-center gap-24 sm:gap-44" aria-hidden="true">
-              <span className="rise-in grid size-20 place-items-center rounded-3xl bg-ink text-white">
+              <span className="rise-in grid size-20 place-items-center rounded-3xl bg-night text-white">
                 <Bot className="size-10" />
               </span>
               <svg viewBox="0 0 180 40" className="absolute inset-x-20 w-24 overflow-visible sm:w-44">
-                <path d="M0 20 C 60 -12, 120 52, 180 20" fill="none" stroke="#e9e2de" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 10" />
+                <path d="M0 20 C 60 -12, 120 52, 180 20" fill="none" stroke="var(--color-line)" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 10" />
                 {[0, 1, 2].map((i) => (
-                  <circle key={i} r="6" className="signal" style={nth(i)} fill={["#cc2a1a", "#ffc42e", "#1c7440"][i]} />
+                  <circle key={i} r="6" className="signal" style={nth(i)} fill={["var(--action)", "var(--brand)", "#1c7440"][i]} />
                 ))}
               </svg>
               <Genie className="rise-in w-20" />

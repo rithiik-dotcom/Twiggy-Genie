@@ -32,12 +32,12 @@ export function RateOrder({ order }: { order: Order }) {
           onClick={() => rate(stars)}
           aria-label={`${stars} ${stars === 1 ? "star" : "stars"}`}
           aria-pressed={stars === rating}
-          className="grid h-11 w-10 place-items-center rounded-lg hover:bg-turmeric-soft"
+          className="grid h-11 w-10 place-items-center rounded-lg hover:bg-brand-soft"
         >
           <Star
             // A new key replays the animation when the star fills.
             key={stars <= rating ? "on" : "off"}
-            className={`size-6 ${stars <= rating ? `fill-turmeric text-[#c98500] ${saving ? "animate-pop" : ""}` : "text-ink/45"}`}
+            className={`size-6 ${stars <= rating ? `fill-accent text-honey ${saving ? "animate-pop" : ""}` : "text-ink/45"}`}
             aria-hidden="true"
           />
         </button>

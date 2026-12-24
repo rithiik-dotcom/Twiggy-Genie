@@ -73,7 +73,7 @@ function DishRow({ group, canOrder, place }: { group: Group; canOrder: boolean; 
             type="button"
             onClick={() => setChoosing(true)}
             aria-label={`Choose ${base}, ${choices.length} choices`}
-            className={`-mt-5 h-11 w-28 rounded-xl border border-chilli/50 pt-0.5 font-bold transition-colors hover:bg-chilli hover:text-white ${inCart > 0 ? "bg-chilli text-white" : "bg-white text-chilli"}`}
+            className={`-mt-5 h-11 w-28 rounded-xl border border-action-text/50 pt-0.5 font-bold transition-colors hover:bg-action hover:text-white ${inCart > 0 ? "bg-action text-white" : "bg-paper text-action-text"}`}
           >
             {inCart > 0 ? `${inCart} in cart` : `${choices.length} choices`}
           </button>

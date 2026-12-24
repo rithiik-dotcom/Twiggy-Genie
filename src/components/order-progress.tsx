@@ -87,10 +87,10 @@ export function OrderProgress({ order, detailed = false }: { order: Order; detai
                 <span
                   // A new key replays the animation when the order moves on.
                   key={i === reached ? "now" : "then"}
-                  className={`relative z-10 mx-auto grid size-8 place-items-center rounded-full ${done ? "bg-leaf text-white" : "bg-line text-muted"} ${i === reached && status !== "DELIVERED" ? "animate-pop ring-4 ring-leaf/20" : ""}`}
+                  className={`relative z-10 mx-auto grid size-8 place-items-center rounded-full ${done ? "bg-leaf-fill text-white" : "bg-line text-muted"} ${i === reached && status !== "DELIVERED" ? "animate-pop ring-4 ring-leaf/20" : ""}`}
                 >
                   {i === reached && status !== "DELIVERED" && (
-                    <span className="ping absolute inset-0 rounded-full bg-leaf" aria-hidden="true" />
+                    <span className="ping absolute inset-0 rounded-full bg-leaf-fill" aria-hidden="true" />
                   )}
                   {i < reached ? <Check className="size-4" /> : <Icon className="relative size-4" />}
                 </span>

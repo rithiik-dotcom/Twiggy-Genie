@@ -111,7 +111,7 @@ const PAYMENT_ICONS = { upi: Smartphone, card: CreditCard, cash: Banknote };
 const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
   x: Math.round(Math.cos((i / 35) * Math.PI) * (5 + ((i * 7) % 6)) * 10) / 10,
   y: -(4 + ((i * 5) % 7)),
-  colour: ["bg-turmeric", "bg-chilli", "bg-leaf", "bg-[#f7b3bd]"][i % 4],
+  colour: ["bg-accent", "bg-action", "bg-leaf", "bg-[#f7b3bd]"][i % 4],
 }));
 
 export function Checkout({
@@ -162,14 +162,14 @@ export function Checkout({
               />
             ))}
             <Genie mood="happy" className="deal-in w-32" />
-            <span className="absolute -right-3 bottom-1 grid size-12 animate-pop place-items-center rounded-full border-4 border-white bg-leaf text-white">
+            <span className="absolute -right-3 bottom-1 grid size-12 animate-pop place-items-center rounded-full border-4 border-paper bg-leaf-fill text-white">
               <Check className="size-6" strokeWidth={3.5} aria-hidden="true" />
             </span>
           </div>
           <div className="relative mt-4 h-12 w-full overflow-hidden" aria-hidden="true">
             <span className="road absolute inset-x-0 bottom-0 h-1 rounded-full" />
             <span className="ride-off absolute bottom-1 left-0">
-              <Bike className="rider-bob size-10 text-chilli" />
+              <Bike className="rider-bob size-10 text-action-text" />
             </span>
           </div>
           <p className="mt-4" role="status">{step.restaurant} has your order.</p>
@@ -203,7 +203,7 @@ export function Checkout({
     <Dialog title="Check your order" onClose={close}>
       <p className="mb-3 font-semibold">{preview.restaurant?.name}</p>
       {leftOut.length > 0 && (
-        <p role="status" className="mb-3 rounded-xl bg-turmeric-soft px-3 pt-2.5 pb-2 text-base">
+        <p role="status" className="mb-3 rounded-xl bg-brand-soft px-3 pt-2.5 pb-2 text-base">
           Left out this time. {leftOut.join(". ")}.
         </p>
       )}
@@ -268,7 +268,7 @@ export function Checkout({
             );
           })}
         </div>
-        <p className="mt-3 rounded-xl bg-turmeric-soft px-3 pt-2.5 pb-2 text-base">
+        <p className="mt-3 rounded-xl bg-brand-soft px-3 pt-2.5 pb-2 text-base">
           This is a demo. No real money is taken, and we never ask for card or UPI details.
         </p>
       </fieldset>

@@ -10,7 +10,7 @@ import type { Order } from "./shop";
 const TICK_MS = 1000;
 /** The whole town is turned a little, so it looks less like a grid. */
 const TILT = -6;
-const BLOCKS = ["#f1e9e2", "#f6efe8", "#efe6de"];
+const BLOCKS = ["var(--map-block-1)", "var(--map-block-2)", "var(--map-block-3)"];
 
 /** Blocks between the streets: houses, and now and then a park. */
 function Town({ seed }: { seed: string }) {
@@ -26,10 +26,10 @@ function Town({ seed }: { seed: string }) {
     <>
       {blocks.map(({ x, y, width, height, park, shade }) => (
         <g key={`${x} ${y}`}>
-          <rect x={x} y={y} width={width} height={height} rx="5" fill={park ? "#cfe6cd" : BLOCKS[shade]} />
+          <rect x={x} y={y} width={width} height={height} rx="5" fill={park ? "var(--map-park)" : BLOCKS[shade]} />
           {park &&
             [0.25, 0.5, 0.75].map((part, i) => (
-              <circle key={part} cx={x + width * part} cy={y + height * (i === 1 ? 0.35 : 0.62)} r="7" fill="#9fcb9f" />
+              <circle key={part} cx={x + width * part} cy={y + height * (i === 1 ? 0.35 : 0.62)} r="7" fill="var(--map-tree)" />
             ))}
         </g>
       ))}
@@ -72,7 +72,7 @@ export function DeliveryMap({ order, speed }: { order: Order; speed: number }) {
     <figure className="mt-6">
       <svg
         viewBox="0 0 400 180"
-        className="w-full rounded-2xl bg-white ring-1 ring-line"
+        className="w-full rounded-2xl bg-paper ring-1 ring-line"
         role="img"
         aria-label={
           share === null
@@ -82,11 +82,11 @@ export function DeliveryMap({ order, speed }: { order: Order; speed: number }) {
       >
         <g transform={`rotate(${TILT} 200 90)`}>
           <Town seed={order.restaurant.id} />
-          <polyline {...line} stroke="#2b1613" strokeOpacity="0.35" strokeWidth="3" strokeDasharray="1 7" className={share === null ? undefined : "route-march"} />
+          <polyline {...line} stroke="var(--color-ink)" strokeOpacity="0.35" strokeWidth="3" strokeDasharray="1 7" className={share === null ? undefined : "route-march"} />
           {share !== null && (
             <polyline
               {...line}
-              stroke="#1c7440"
+              stroke="var(--color-leaf)"
               strokeWidth="5"
               pathLength={1}
               // The gap is longer than the way, so no second dash shows.
@@ -95,17 +95,17 @@ export function DeliveryMap({ order, speed }: { order: Order; speed: number }) {
             />
           )}
           {order.status === "PREPARING" && (
-            <g className="map-smoke" fill="#fff" stroke="#e9e2de" transform={`translate(${route[0].x} ${route[0].y - 16}) rotate(${-TILT})`}>
+            <g className="map-smoke" fill="#fff" stroke="var(--color-line)" transform={`translate(${route[0].x} ${route[0].y - 16}) rotate(${-TILT})`}>
               {[-7, 6, 0].map((x, i) => (
                 <circle key={x} cx={x} cy={-4} r={5} style={nth(i)} />
               ))}
             </g>
           )}
           {share !== null && (
-            <circle cx={route[route.length - 1].x} cy={route[route.length - 1].y} r="14" className="map-ping" fill="#1c7440" />
+            <circle cx={route[route.length - 1].x} cy={route[route.length - 1].y} r="14" className="map-ping" fill="var(--color-leaf)" />
           )}
-          <Pin spot={route[0]} Icon={Store} className="text-ink" />
-          <Pin spot={route[route.length - 1]} Icon={House} className="text-leaf" />
+          <Pin spot={route[0]} Icon={Store} className="text-night" />
+          <Pin spot={route[route.length - 1]} Icon={House} className="text-leaf-fill" />
           {share !== null && (
             <g
               style={{
@@ -113,9 +113,9 @@ export function DeliveryMap({ order, speed }: { order: Order; speed: number }) {
                 transition: `transform ${TICK_MS}ms linear`,
               }}
             >
-              <circle r="17" fill="#ffc42e" stroke="#fff" strokeWidth="3" />
+              <circle r="17" fill="var(--brand)" stroke="#fff" strokeWidth="3" />
               <g className="rider-bob">
-                <Bike x={-10} y={-10} width={20} height={20} color="#2b1613" />
+                <Bike x={-10} y={-10} width={20} height={20} color="var(--deep)" />
               </g>
             </g>
           )}

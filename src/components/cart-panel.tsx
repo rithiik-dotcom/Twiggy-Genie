@@ -34,7 +34,7 @@ function CartLines({ cart, onCheckout }: { cart: Cart; onCheckout: () => void })
         ))}
       </ul>
       {cart.warnings.map((warning) => (
-        <p key={warning} className="mb-3 flex gap-2 rounded-xl bg-turmeric-soft px-3 pt-2.5 pb-2 text-base">
+        <p key={warning} className="mb-3 flex gap-2 rounded-xl bg-brand-soft px-3 pt-2.5 pb-2 text-base">
           <TriangleAlert className="mt-1 size-4 shrink-0" aria-hidden="true" /> {warning}
         </p>
       ))}
@@ -79,7 +79,7 @@ export function CartPanel() {
             <h2 className={wide ? "flex items-center gap-2 text-xl" : "sr-only"}>
               Your cart
               {count > 0 && (
-                <span key={count} className="grid h-7 min-w-7 animate-pop place-items-center rounded-full bg-chilli px-2 pt-0.5 text-base leading-none text-white">
+                <span key={count} className="grid h-7 min-w-7 animate-pop place-items-center rounded-full bg-action px-2 pt-0.5 text-base leading-none text-white">
                   {count}
                 </span>
               )}
@@ -121,7 +121,7 @@ export function CartPanel() {
       </aside>
 
       {(count > 0 || active.length > 0) && (
-        <div data-cart className="shrink-0 animate-rise space-y-2 border-t border-line bg-white px-4 py-2 lg:hidden">
+        <div data-cart className="shrink-0 animate-rise space-y-2 border-t border-line bg-paper px-4 py-2 lg:hidden">
           {/* One bar at a time, to leave room for the chat. */}
           {count === 0 && active.slice(0, 1).map((order) => (
             <Link key={order.order_id} href="/orders" className="flex min-h-11 items-center justify-between rounded-xl bg-leaf-soft px-4 pt-1 text-base font-semibold text-leaf">

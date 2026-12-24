@@ -32,7 +32,7 @@ export function Dialog({
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
-      className="m-0 mt-auto max-h-[88dvh] w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl bg-white p-0 text-ink sm:m-auto sm:max-w-md sm:rounded-3xl"
+      className="m-0 mt-auto max-h-[88dvh] w-full max-w-none animate-sheet overflow-y-auto rounded-t-3xl bg-paper p-0 text-ink sm:m-auto sm:max-w-md sm:rounded-3xl"
     >
       <div className="px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-4">

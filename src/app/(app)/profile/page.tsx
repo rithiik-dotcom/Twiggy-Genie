@@ -6,6 +6,7 @@ import { Addresses } from "@/components/addresses";
 import { Page } from "@/components/motion/page";
 import { nth, Words } from "@/components/motion/text";
 import { LogoutButton } from "@/components/logout-button";
+import { LookPicker } from "@/components/look";
 import { ProfileForm } from "@/components/profile-form";
 import { listAddresses } from "@/server/addresses";
 import { getPageProfile, getPageUser } from "@/server/page-user";
@@ -47,6 +48,13 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
           </div>
           {profile && <Addresses addresses={addresses} />}
           <ProfileForm profile={profile} ask={typeof ask === "string" ? ask : ""} />
+          {profile && (
+            <section>
+              <h2 className="text-2xl">How the app looks</h2>
+              <p className="mt-1 mb-4 text-muted">Saved on this device.</p>
+              <LookPicker />
+            </section>
+          )}
           {profile && (
             <section className="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
               <div>

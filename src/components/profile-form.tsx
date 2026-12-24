@@ -61,7 +61,7 @@ export function ProfileForm({ profile, ask }: { profile: Profile | null; ask: st
               <label
                 key={diet}
                 style={nth(i + 3)}
-                className="deal-in group cursor-pointer overflow-hidden rounded-2xl border-2 border-line leading-snug transition-[border-color,background-color,scale] has-checked:scale-[1.03] hover:border-ink/50 has-checked:border-ink has-checked:bg-turmeric-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                className="deal-in group cursor-pointer overflow-hidden rounded-2xl border-2 border-line leading-snug transition-[border-color,background-color,scale] has-checked:scale-[1.03] hover:border-ink/50 has-checked:border-ink has-checked:bg-brand-soft has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
               >
                 <DishArt name={dish} className="h-20 w-full" />
                 <span className="block px-3 pt-2.5 pb-2">
@@ -88,7 +88,7 @@ export function ProfileForm({ profile, ask }: { profile: Profile | null; ask: st
                 name="allergens"
                 value={allergen}
                 defaultChecked={profile?.allergens.includes(allergen)}
-                className="size-4 accent-turmeric"
+                className="size-4 accent-accent"
               />
               {allergenName(allergen)}
             </label>

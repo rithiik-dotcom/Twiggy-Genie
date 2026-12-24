@@ -152,6 +152,13 @@ The chat and `/restaurants` start with ideas for the time of day in India: break
 
 The dataset has no photos, so every dish is drawn in code (`src/components/art/dish-art.tsx`).
 
+Everyone can pick light, dark or "same as device", and one of five colours, from
+the palette button in the header or on the profile page. The choice is a cookie on
+that device, so the server sends the right colours with the first page and nothing
+flashes. Colours are named by their job in `src/app/globals.css`, each with a light
+and a dark value. Red for problems, green for order status and the food marks keep
+their meaning in every colour.
+
 Motion lives in `src/app/motion.css` and `src/components/motion/`. An element's
 own style is always its final look and only an animation may hide it, so with
 "reduce motion" on, everything simply shows. Only position, size and opacity

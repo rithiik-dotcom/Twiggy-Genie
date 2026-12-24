@@ -38,7 +38,7 @@
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.75) 50%, transparent 70%);
+    background: linear-gradient(100deg, transparent 30%, light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14)) 50%, transparent 70%);
     transform: translateX(-100%);
     animation: shimmer 1.4s ease-in-out infinite;
   }
@@ -95,7 +95,7 @@
   z-index: 200;
   display: grid;
   place-items: center;
-  background: var(--color-turmeric);
+  background: var(--color-brand);
   visibility: hidden;
   pointer-events: none;
   animation: splash 1.15s cubic-bezier(0.7, 0, 0.3, 1) both;
@@ -155,6 +155,25 @@
 }
 ::view-transition-old(root) {
   display: none;
+}
+
+/* New app colours spread as one picture, so here no part moves by itself. */
+[data-spreading] * {
+  view-transition-name: none !important;
+}
+[data-spreading]::view-transition-old(root) {
+  display: block;
+}
+[data-spreading]::view-transition-new(root) {
+  animation: spread 0.55s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@keyframes spread {
+  from {
+    clip-path: circle(0 at var(--spread-x) var(--spread-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--spread-x) var(--spread-y));
+  }
 }
 
 ::view-transition-old(.page-out),

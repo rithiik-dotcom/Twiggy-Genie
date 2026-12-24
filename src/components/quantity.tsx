@@ -25,20 +25,20 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
         disabled={busy}
         onClick={(event) => change(1, event.currentTarget)}
         aria-label={`Add ${name} to cart`}
-        className="inline-flex h-11 w-28 items-center justify-center gap-1 rounded-xl border border-chilli/50 bg-white pt-0.5 font-bold text-chilli transition-colors hover:bg-chilli hover:text-white disabled:opacity-55"
+        className="inline-flex h-11 w-28 items-center justify-center gap-1 rounded-xl border border-action-text/50 bg-paper pt-0.5 font-bold text-action-text transition-colors hover:bg-action hover:text-white disabled:opacity-55"
       >
         Add <Plus className="-mt-0.5 size-4" aria-hidden="true" />
       </button>
     );
   }
   return (
-    <div className={`inline-flex h-11 w-28 shrink-0 items-center rounded-xl bg-chilli font-bold text-white ${tapped ? "animate-pop" : ""}`}>
+    <div className={`inline-flex h-11 w-28 shrink-0 items-center rounded-xl bg-action font-bold text-white ${tapped ? "animate-pop" : ""}`}>
       <button
         type="button"
         disabled={busy}
         onClick={(event) => change(quantity - 1, event.currentTarget)}
         aria-label={quantity === 1 ? `Remove ${name}` : `One less ${name}`}
-        className="grid h-full flex-1 place-items-center rounded-l-xl hover:bg-chilli-dark disabled:opacity-55"
+        className="grid h-full flex-1 place-items-center rounded-l-xl hover:bg-action-dark disabled:opacity-55"
       >
         <Minus className="size-4" />
       </button>
@@ -50,7 +50,7 @@ export function Quantity({ dishId, name }: { dishId: string; name: string }) {
         disabled={busy}
         onClick={(event) => change(quantity + 1, event.currentTarget)}
         aria-label={`One more ${name}`}
-        className="grid h-full flex-1 place-items-center rounded-r-xl hover:bg-chilli-dark disabled:opacity-55"
+        className="grid h-full flex-1 place-items-center rounded-r-xl hover:bg-action-dark disabled:opacity-55"
       >
         <Plus className="size-4" />
       </button>

@@ -5,18 +5,34 @@
   --font-sans: "Anek Latin Variable", "Anek Devanagari Variable", system-ui,
     sans-serif;
 
-  --color-ink: #2b1613;
-  --color-muted: #6e5953;
-  --color-line: #e9e2de;
-  --color-surface: #f7f4f2;
+  /* The first value is for light, the second for dark. */
+  --color-page: light-dark(#fff, var(--dark-page));
+  --color-paper: light-dark(#fff, var(--dark-paper));
+  --color-surface: light-dark(var(--surface), var(--dark-surface));
+  --color-line: light-dark(var(--line), var(--dark-line));
+  --color-edge: light-dark(var(--edge), var(--dark-edge));
+  --color-ink: light-dark(var(--deep), #f8efe9);
+  --color-muted: light-dark(var(--muted), #c0b2ab);
+  /* Always dark, for white text. */
+  --color-night: light-dark(var(--deep), var(--dark-night));
+  --color-band: light-dark(var(--deep), #0b0807);
 
-  --color-turmeric: #ffc42e;
-  --color-turmeric-soft: #fff0c7;
-  --color-chilli: #cc2a1a;
-  --color-chilli-dark: #a81f12;
-  --color-chilli-soft: #fdeae6;
-  --color-leaf: #1c7440;
-  --color-leaf-soft: #e3f3e6;
+  /* The header and the big coloured areas. Ink is readable on it in both. */
+  --color-brand: light-dark(var(--brand), var(--dark-brand));
+  --color-brand-soft: light-dark(var(--brand-soft), var(--dark-soft));
+  --color-accent: var(--brand);
+  /* Buttons carry white text. Links use the lighter one in the dark. */
+  --color-action: var(--action);
+  --color-action-dark: var(--action-dark);
+  --color-action-text: light-dark(var(--action), color-mix(in oklab, var(--action) 45%, #fff));
+
+  /* These mean something, so the chosen colour never changes them. */
+  --color-chilli: light-dark(#cc2a1a, #ff9382);
+  --color-chilli-soft: light-dark(#fdeae6, #43201a);
+  --color-leaf: light-dark(#1c7440, #6fcf96);
+  --color-leaf-soft: light-dark(#e3f3e6, #1c3a27);
+  --color-leaf-fill: #1c7440;
+  --color-honey: light-dark(#a86400, #f0b34a);
 
   --shadow-card: 0 1px 2px rgb(43 22 19 / 0.06), 0 6px 20px rgb(43 22 19 / 0.06);
 
@@ -56,12 +72,90 @@
   }
 }
 
+/* The colour choices. Their names are in src/domain/look.ts. */
+:root,
+[data-colour="turmeric"] {
+  --brand: #ffc42e;
+  --brand-soft: #fff0c7;
+  --action: #cc2a1a;
+  --action-dark: #a81f12;
+  --deep: #2b1613;
+  --muted: #6e5953;
+  --line: #e9e2de;
+  --surface: #f7f4f2;
+  --edge: #cfc4be;
+  --dark-page: #19140e;
+  --dark-paper: #29201a;
+  --dark-surface: #342a24;
+  --dark-brand: #32261a;
+  --dark-soft: #4a3820;
+  --dark-night: #665135;
+  --dark-line: #3f342e;
+  --dark-edge: #685a50;
+}
+[data-colour="mint"] {
+  --brand: #8fe0b4;
+  --brand-soft: #dcf7e7;
+  --action: #0c6b51;
+  --action-dark: #084f3b;
+  --deep: #0f2a21;
+}
+[data-colour="rose"] {
+  --brand: #ffb1c4;
+  --brand-soft: #ffe6ec;
+  --action: #b5174f;
+  --action-dark: #8f0f3c;
+  --deep: #34101d;
+}
+[data-colour="jamun"] {
+  --brand: #cdb8ff;
+  --brand-soft: #efe8ff;
+  --action: #5f35b8;
+  --action-dark: #482691;
+  --deep: #231539;
+}
+[data-colour="blueberry"] {
+  --brand: #a3d2ff;
+  --brand-soft: #e2f1ff;
+  --action: #1557b0;
+  --action-dark: #0e4188;
+  --deep: #0f2238;
+}
+[data-colour]:not([data-colour="turmeric"]) {
+  --muted: color-mix(in oklab, var(--deep) 72%, #fff);
+  --line: color-mix(in oklab, var(--deep) 12%, #fff);
+  --surface: color-mix(in oklab, var(--deep) 4%, #fff);
+  --edge: color-mix(in oklab, var(--deep) 26%, #fff);
+  /* Each one is a dark grey with some of the button colour in it. */
+  --dark-page: color-mix(in oklab, var(--action) 9%, #121212);
+  --dark-paper: color-mix(in oklab, var(--action) 13%, #1e1e1e);
+  --dark-surface: color-mix(in oklab, var(--action) 16%, #272727);
+  --dark-brand: color-mix(in oklab, var(--action) 30%, #1b1b1b);
+  --dark-soft: color-mix(in oklab, var(--action) 38%, #1f1f1f);
+  --dark-night: color-mix(in oklab, var(--action) 45%, #474747);
+  --dark-line: color-mix(in oklab, var(--action) 15%, #353535);
+  --dark-edge: color-mix(in oklab, var(--action) 18%, #606060);
+}
+:root {
+  --map-block-1: light-dark(#f1e9e2, #38302c);
+  --map-block-2: light-dark(#f6efe8, #332b28);
+  --map-block-3: light-dark(#efe6de, #3d342f);
+  --map-park: light-dark(#cfe6cd, #24402c);
+  --map-tree: light-dark(#9fcb9f, #3a6b47);
+}
+
 @layer base {
   html {
     color-scheme: light;
   }
+  html[data-mode="dark"] {
+    color-scheme: dark;
+  }
+  html[data-mode="device"] {
+    color-scheme: light dark;
+  }
   body {
-    @apply bg-white text-ink antialiased;
+    @apply bg-page text-ink antialiased;
     font-size: 17px;
   }
   h1,
@@ -78,7 +172,7 @@
     @apply outline-2 outline-offset-2 outline-ink;
   }
   dialog::backdrop {
-    background: rgb(43 22 19 / 0.55);
+    background: light-dark(rgb(43 22 19 / 0.55), rgb(0 0 0 / 0.68));
     animation: backdrop-in 0.25s ease-out both;
   }
 }
@@ -86,22 +180,22 @@
 @layer components {
   /* Anek sits a little high in its line, so the padding is uneven. */
   .button {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-chilli px-5 pt-2.5 pb-2 leading-snug font-semibold text-white transition-[background-color,scale] duration-200 hover:bg-chilli-dark enabled:active:scale-95 disabled:opacity-55;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-action px-5 pt-2.5 pb-2 leading-snug font-semibold text-white transition-[background-color,scale] duration-200 hover:bg-action-dark enabled:active:scale-95 disabled:opacity-55;
   }
   .button-secondary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-white px-5 pt-2.5 pb-2 leading-snug font-semibold transition-[border-color,scale] duration-200 hover:border-ink/40 active:scale-95 disabled:opacity-55;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-paper px-5 pt-2.5 pb-2 leading-snug font-semibold transition-[border-color,scale] duration-200 hover:border-ink/40 active:scale-95 disabled:opacity-55;
   }
   .button-quiet {
-    @apply inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-chilli hover:underline;
+    @apply inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-action-text hover:underline;
   }
   .field {
-    @apply mt-1.5 block w-full rounded-xl border border-[#cfc4be] bg-white px-4 pt-3 pb-2.5 text-[17px] leading-snug font-normal placeholder:text-muted/80 focus:border-ink focus:outline-1 focus:outline-ink;
+    @apply mt-1.5 block w-full rounded-xl border border-edge bg-paper px-4 pt-3 pb-2.5 text-[17px] leading-snug font-normal placeholder:text-muted/80 focus:border-ink focus:outline-1 focus:outline-ink;
   }
   .card {
-    @apply rounded-2xl border border-line bg-white;
+    @apply rounded-2xl border border-line bg-paper;
   }
   .choice {
-    @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-[#cfc4be] bg-white px-4 pt-2 pb-1.5 font-medium transition-[color,background-color,border-color,scale] duration-200 select-none active:scale-95 hover:border-ink has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink;
+    @apply inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-edge bg-paper px-4 pt-2 pb-1.5 font-medium transition-[color,background-color,border-color,scale] duration-200 select-none active:scale-95 hover:border-ink has-checked:border-ink has-checked:bg-night has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink;
   }
   .skeleton {
     @apply shimmer rounded-xl bg-line/70;

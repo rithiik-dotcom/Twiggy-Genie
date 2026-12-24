@@ -42,7 +42,7 @@ const Code = ({ children }: { children: ReactNode }) => (
 function Snippet({ text, label, ready }: { text: string; label: string; ready: boolean }) {
   return (
     <div>
-      <pre tabIndex={0} aria-label={label} className="max-h-80 overflow-auto rounded-xl bg-ink p-4 font-mono text-[14px] leading-normal text-white">
+      <pre tabIndex={0} aria-label={label} className="max-h-80 overflow-auto rounded-xl bg-night p-4 font-mono text-[14px] leading-normal text-white">
         {text}
       </pre>
       <div className="mt-2 flex flex-wrap items-center gap-3">
@@ -125,7 +125,7 @@ export function ConnectAssistant({
             type="button"
             aria-pressed={app === id}
             onClick={() => setApp(id)}
-            className="min-h-11 rounded-xl border border-[#cfc4be] px-4 pt-0.5 font-semibold hover:border-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+            className="min-h-11 rounded-xl border border-edge px-4 pt-0.5 font-semibold hover:border-ink aria-pressed:border-ink aria-pressed:bg-night aria-pressed:text-white"
           >
             {label}
           </button>

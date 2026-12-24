@@ -138,7 +138,7 @@ export function MessageCards({ calls, reply }: { calls: DynamicToolUIPart[]; rep
   if (preview) {
     return (
       <div className="card rise-in max-w-md overflow-hidden">
-        <p className="bg-turmeric px-4 pt-3 pb-2 font-bold">{preview.restaurant?.name}</p>
+        <p className="bg-brand px-4 pt-3 pb-2 font-bold">{preview.restaurant?.name}</p>
         <div className="p-4">
           <Bill {...preview} />
         </div>

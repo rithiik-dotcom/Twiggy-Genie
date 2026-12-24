@@ -77,7 +77,7 @@ export function AuthForm({ mode, ask }: { mode: "login" | "signup"; ask: string 
       <p className="text-muted">
         {isSignup ? "Already have an account? " : "New to Twiggy? "}
         <Link
-          className="font-semibold text-chilli underline underline-offset-2"
+          className="font-semibold text-action-text underline underline-offset-2"
           href={withAsk(isSignup ? "/login" : "/signup", ask)}
         >
           {isSignup ? "Log in" : "Create an account"}

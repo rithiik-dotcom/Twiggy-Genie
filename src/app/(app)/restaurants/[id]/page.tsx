@@ -49,7 +49,7 @@ export default async function MenuPage({ params }: PageProps<"/restaurants/[id]"
               <span>Hours {restaurant.open_hours}</span>
             </p>
             {!canOrder && (
-              <p className="mt-4 rounded-xl bg-turmeric-soft px-4 pt-3 pb-2 font-semibold">
+              <p className="mt-4 rounded-xl bg-brand-soft px-4 pt-3 pb-2 font-semibold">
                 {delivers_to_you
                   ? "Closed right now, so you can look but not order."
                   : `This restaurant is in ${restaurant.city} and does not deliver to ${profile.city}.`}

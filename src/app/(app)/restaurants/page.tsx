@@ -63,7 +63,7 @@ function Toggle({ href, on, children }: { href: string; on: boolean; children: s
     <Link
       href={href}
       aria-current={on ? "true" : undefined}
-      className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-[#cfc4be] bg-white px-4 pt-0.5 font-medium hover:border-ink aria-[current=true]:border-ink aria-[current=true]:bg-ink aria-[current=true]:text-white"
+      className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-edge bg-paper px-4 pt-0.5 font-medium hover:border-ink aria-[current=true]:border-ink aria-[current=true]:bg-night aria-[current=true]:text-white"
     >
       {children}
     </Link>
@@ -146,7 +146,7 @@ export default async function RestaurantsPage({ searchParams }: PageProps<"/rest
                 >
                   <DishArt
                     name={CUISINE_DISHES[name]}
-                    className="mx-auto mb-2 size-[4.500rem] rounded-full outline-offset-2 group-hover:outline-2 group-hover:outline-ink/30 group-aria-[current=true]:outline-3 group-aria-[current=true]:outline-chilli"
+                    className="mx-auto mb-2 size-[4.500rem] rounded-full outline-offset-2 group-hover:outline-2 group-hover:outline-ink/30 group-aria-[current=true]:outline-3 group-aria-[current=true]:outline-action-text"
                   />
                   {name}
                 </Link>

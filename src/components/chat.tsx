@@ -39,7 +39,7 @@ function errorText({ message }: Error) {
 function Message({ message, finished, last }: { message: UIMessage; finished: boolean; last: boolean }) {
   if (message.role === "user") {
     return (
-      <div className="ml-auto w-fit max-w-[85%] from-right rounded-2xl rounded-br-md bg-ink px-4 pt-2.5 pb-2 text-white">
+      <div className="ml-auto w-fit max-w-[85%] from-right rounded-2xl rounded-br-md bg-night px-4 pt-2.5 pb-2 text-white">
         {message.parts.map((part, i) =>
           part.type === "text" ? <p key={i} className="whitespace-pre-wrap">{part.text}</p> : null,
         )}
@@ -207,7 +207,7 @@ export function Chat({
                   {/* The reply brings its own Genie once it has started. */}
                   {lastMessage?.role !== "assistant" && <Genie mood="cook" className="mr-2 w-16" />}
                   {[0, 1, 2].map((i) => (
-                    <span key={i} className="size-2.5 animate-dot rounded-full bg-turmeric" style={{ animationDelay: `${i * 0.15}s` }} />
+                    <span key={i} className="size-2.5 animate-dot rounded-full bg-accent" style={{ animationDelay: `${i * 0.15}s` }} />
                   ))}
                 </p>
               )}
@@ -250,14 +250,14 @@ export function Chat({
             <Genie mood="listen" className="w-14" />
             <span className="flex h-9 flex-1 items-center gap-1.5">
               {Array.from({ length: 22 }, (_, i) => (
-                <span key={i} className="wave-bar h-full w-1.5 rounded-full bg-chilli" style={nth((i * 7) % 11)} />
+                <span key={i} className="wave-bar h-full w-1.5 rounded-full bg-action" style={nth((i * 7) % 11)} />
               ))}
             </span>
           </div>
         )}
         <form
           onSubmit={submit}
-          className="flex items-center gap-1.5 rounded-2xl border border-[#cfc4be] bg-white p-1.5 shadow-card focus-within:border-ink"
+          className="flex items-center gap-1.5 rounded-2xl border border-edge bg-paper p-1.5 shadow-card focus-within:border-ink"
         >
           <input
             id="message"
@@ -281,7 +281,7 @@ export function Chat({
             </button>
           )}
           {busy ? (
-            <button key="stop" type="button" onClick={stop} aria-label="Stop" className="grid size-11 shrink-0 place-items-center rounded-xl bg-ink text-white">
+            <button key="stop" type="button" onClick={stop} aria-label="Stop" className="grid size-11 shrink-0 place-items-center rounded-xl bg-night text-white">
               <Square className="size-4 fill-current" />
             </button>
           ) : voice.state === "recording" ? (
@@ -293,7 +293,7 @@ export function Chat({
               key="send"
               disabled={speaking || !draft.trim()}
               aria-label="Send"
-              className="group grid size-11 shrink-0 place-items-center rounded-xl bg-chilli text-white transition-[background-color,scale] hover:bg-chilli-dark enabled:active:scale-90 disabled:bg-line disabled:text-muted"
+              className="group grid size-11 shrink-0 place-items-center rounded-xl bg-action text-white transition-[background-color,scale] hover:bg-action-dark enabled:active:scale-90 disabled:bg-line disabled:text-muted"
             >
               <ArrowUp className="size-5 transition-transform group-enabled:group-hover:-translate-y-0.5" />
             </button>
