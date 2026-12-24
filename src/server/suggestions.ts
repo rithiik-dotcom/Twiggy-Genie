@@ -20,6 +20,7 @@ export const MEAL_TITLES: Record<keyof typeof IDEAS, string> = {
   late: "Good for a late bite",
 };
 const COUNT = 4;
+const CELEBRATION_COUNT = 3;
 
 /** All six cities are in India, so the server knows what time it is for them. */
 const hourInIndia = (now: Date) =>
@@ -42,6 +43,38 @@ export function mealTime(now: Date) {
 
 const withoutSize = (name: string) => name.replace(/ \(.*\)$/, "");
 
+/** The lowest price of each dish they could order now, without its size. */
+function lowestPrices(safe: Awaited<ReturnType<typeof orderableDishes>>) {
+  const lowest = new Map<string, number>();
+  for (const dish of safe) {
+    const name = withoutSize(dish.name);
+    lowest.set(name, Math.min(dish.price, lowest.get(name) ?? Infinity));
+  }
+  return lowest;
+}
+
+function idea(dish: string, price: number): Suggestion {
+  // Rounded up to the next 50, so at least one real dish fits the limit.
+  const limit = Math.ceil(price / 50) * 50;
+  return { dish, title: `${dish} under ₹${limit}`, ask: `Get me ${dish} under ₹${limit}` };
+}
+
+/** The dishes of a festival or season that are open now and safe for them. */
+export async function celebrationDishes(
+  profile: Profile,
+  dishes: string[],
+  /** Already on the page. These come last, so nothing shows twice if it can be helped. */
+  shown: string[] = [],
+): Promise<Suggestion[]> {
+  const lowest = lowestPrices(await orderableDishes(profile));
+  const fitting = [...new Set(dishes)].filter((name) => lowest.has(name));
+  const isShown = (name: string) => Number(shown.includes(name));
+  return fitting
+    .sort((a, b) => isShown(a) - isShown(b))
+    .slice(0, CELEBRATION_COUNT)
+    .map((name) => idea(name, lowest.get(name)!));
+}
+
 /**
  * What to offer before the user has typed anything: the dish they order most,
  * then dishes for this time of day. Only dishes that are open, in their city
@@ -56,11 +89,7 @@ export async function suggestDishes(
     orderableDishes(profile),
     listOrders(userId),
   ]);
-  const cheapest = new Map<string, number>();
-  for (const dish of safe) {
-    const name = withoutSize(dish.name);
-    cheapest.set(name, Math.min(dish.price, cheapest.get(name) ?? Infinity));
-  }
+  const lowest = lowestPrices(safe);
 
   const suggestions: Suggestion[] = [];
   const usual = findUsual(history, new Set(safe.map(({ id }) => id)));
@@ -72,15 +101,9 @@ export async function suggestDishes(
     });
   }
   for (const name of IDEAS[mealTime(now).meal]) {
-    const price = cheapest.get(name);
+    const price = lowest.get(name);
     if (price === undefined || (usual && withoutSize(usual.name) === name)) continue;
-    // Rounded up to the next 50, so at least one real dish fits the limit.
-    const limit = Math.ceil(price / 50) * 50;
-    suggestions.push({
-      dish: name,
-      title: `${name} under ₹${limit}`,
-      ask: `Get me ${name} under ₹${limit}`,
-    });
+    suggestions.push(idea(name, price));
   }
   return suggestions.slice(0, COUNT);
 }

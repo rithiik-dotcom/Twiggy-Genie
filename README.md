@@ -187,6 +187,15 @@ The chat and `/restaurants` start with ideas for the time of day in India: break
 
 The dataset has no photos, so every dish is drawn in code (`src/components/art/dish-art.tsx`).
 
+After login, the chat and the restaurant list open with the festival or season of
+the day: an animated banner and dishes that suit it. It changes by itself with the
+date in India (`src/domain/festivals.ts`). A festival counts down first, then gives
+its greeting. Dishes come from the dataset and are filtered by city, diet and
+allergies like every other suggestion. Days that follow the moon are written out for
+2027, from the central government's holiday list and Drik Panchang. After that, those
+days need new dates, and until then the season is shown. To see any other one, open
+`/chat?festival=diwali` (or `holi`, `eid`, `onam`, `new-year`, `monsoon` and so on).
+
 Everyone can pick light, dark or "same as device", and one of five colours, from
 the palette button in the header or on the profile page. The choice is a cookie on
 that device, so the server sends the right colours with the first page and nothing

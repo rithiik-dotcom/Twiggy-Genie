@@ -778,3 +778,172 @@ a[aria-current="page"] > .nav-icon {
     opacity: 0;
   }
 }
+
+/* ---------- Festivals and seasons ---------- */
+
+.falling,
+.firework,
+.kite,
+.twinkle,
+.glow,
+.flame,
+.puff,
+.spark {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.falling {
+  animation: falling 6s linear infinite;
+  animation-duration: calc(5s + mod(var(--i) * 1.3, 3) * 1s);
+  animation-delay: calc(var(--i) * -1.37s);
+}
+@keyframes falling {
+  from {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-14px, 100px) rotate(90deg);
+  }
+  to {
+    transform: translate(0, 204px) rotate(180deg);
+  }
+}
+.raining {
+  animation: raining 1.1s linear infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+}
+@keyframes raining {
+  to {
+    transform: translate(-46px, 204px);
+  }
+}
+.twinkle {
+  animation: twinkle 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+.glow {
+  animation: glow 2.6s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.6s);
+}
+@keyframes glow {
+  50% {
+    transform: scale(1.12);
+  }
+}
+.firework {
+  animation: firework 2.8s cubic-bezier(0.1, 0.7, 0.3, 1) infinite;
+  animation-delay: calc(var(--i) * -0.75s);
+}
+@keyframes firework {
+  from {
+    opacity: 0;
+    transform: scale(0.1);
+  }
+  15% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  90%,
+  to {
+    opacity: 0;
+    transform: scale(1.2) translateY(5px);
+  }
+}
+.kite {
+  animation: kite 5s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -1.1s);
+}
+@keyframes kite {
+  0%,
+  100% {
+    transform: translate(-5px, 5px) rotate(-7deg);
+  }
+  50% {
+    transform: translate(7px, -7px) rotate(8deg);
+  }
+}
+.hanging {
+  transform-origin: 0 0;
+  animation: hanging 3.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.7s);
+}
+@keyframes hanging {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(6deg);
+  }
+}
+.flame {
+  transform-origin: 50% 100%;
+  animation: flame 0.9s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.23s);
+}
+@keyframes flame {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: scale(0.92, 1.1) skewX(3deg);
+  }
+  65% {
+    transform: scale(1.05, 0.93) skewX(-4deg);
+  }
+}
+.puff {
+  animation: puff 4s ease-out infinite;
+  animation-delay: calc(var(--i) * -0.8s);
+}
+@keyframes puff {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  25%,
+  70% {
+    opacity: 1;
+    transform: scale(1) rotate(8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.18) rotate(16deg);
+  }
+}
+.turning {
+  animation: turning 40s linear infinite;
+}
+@keyframes turning {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spark {
+  animation: spark 2.2s ease-out infinite;
+  animation-delay: calc(var(--i) * -0.6s);
+}
+@keyframes spark {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc((mod(var(--i), 3) - 1) * 14px), -70px);
+  }
+}
+.genie-hat {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: hanging 2.6s ease-in-out infinite;
+}

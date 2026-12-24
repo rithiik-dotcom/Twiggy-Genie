@@ -1,12 +1,33 @@
 export type Mood = "still" | "idle" | "wave" | "cook" | "listen" | "happy" | "lost";
 
+/** Worn over the twig on festive days. */
+const HATS = {
+  christmas: (
+    <>
+      <path d="M36 24C42 2 66-8 88 8c6 5 7 12 5 17-6-6-10-6-13-4 0 0-2 5-2 7Z" fill="#cc2a1a" />
+      <circle cx="93" cy="27" r="6" fill="#fff" />
+      <rect x="32" y="20" width="50" height="11" rx="5.500" fill="#fff" />
+    </>
+  ),
+  "new-year": (
+    <>
+      <path d="M40 24 60-14 80 24Z" fill="#5f35b8" />
+      <path d="m47 11 28 4M53-1l15 2" stroke="#ffc42e" strokeWidth="4" />
+      <circle cx="60" cy="-14" r="6" fill="#ff5a8a" />
+      <rect x="37" y="20" width="46" height="7" rx="3.500" fill="#ffc42e" />
+    </>
+  ),
+};
+export type Hat = keyof typeof HATS;
+export const hatFor = (id: string): Hat | undefined => (id in HATS ? (id as Hat) : undefined);
+
 /**
  * Genie: steam that rises from a bowl, with a twig on its head. The moods only
  * change which parts move, so they are all in motion.css.
  */
-export function Genie({ mood = "idle", className = "" }: { mood?: Mood; className?: string }) {
+export function Genie({ mood = "idle", hat, className = "" }: { mood?: Mood; hat?: Hat; className?: string }) {
   return (
-    <svg viewBox="0 0 120 132" className={`genie ${className}`} data-mood={mood} aria-hidden="true">
+    <svg viewBox="0 0 120 132" className={`genie ${hat ? "overflow-visible" : ""} ${className}`} data-mood={mood} aria-hidden="true">
       <ellipse cx="60" cy="127" rx="30" ry="4" fill="#2b1613" opacity="0.14" />
       <g className="genie-steam" fill="none" stroke="var(--genie-steam, #e9e2de)" strokeWidth="3.500" strokeLinecap="round">
         <path d="M22 78c-6-5 5-9-1-16" />
@@ -19,11 +40,12 @@ export function Genie({ mood = "idle", className = "" }: { mood?: Mood; classNam
           fill="var(--genie-skin, #ffc42e)"
         />
         <path d="M40 40c2-9 9-15 18-16" fill="none" stroke="#fff" strokeOpacity="0.6" strokeWidth="4" strokeLinecap="round" />
-        <g className="genie-twig">
+        <g className={hat ? "hidden" : "genie-twig"}>
           <path d="M61 18c-1-5 1-8 3-11" fill="none" stroke="#7a4a1c" strokeWidth="3" strokeLinecap="round" />
           <path d="M64 9c1-6 7-9 15-8 0 7-7 12-15 8Z" fill="#1c7440" />
           <path d="M62 13c-3-4-8-5-13-3 2 5 8 7 13 3Z" fill="#4d9a3f" />
         </g>
+        {hat && <g className="genie-hat">{HATS[hat]}</g>}
         <g className="genie-arm">
           <path d="M86 58c8 0 12-5 14-12" fill="none" stroke="var(--genie-skin, #ffc42e)" strokeWidth="8" strokeLinecap="round" />
         </g>

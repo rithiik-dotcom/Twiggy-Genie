@@ -4,6 +4,7 @@ import Link from "next/link";
 import { DishArt } from "@/components/art/dish-art";
 import { Genie } from "@/components/art/genie";
 import { CartPanel } from "@/components/cart-panel";
+import { FestivalBanner } from "@/components/festival-banner";
 import { RestaurantCardLink } from "@/components/restaurant-card-link";
 import { RestaurantArt } from "@/components/menu-hero";
 import { Page } from "@/components/motion/page";
@@ -11,9 +12,10 @@ import { nth, Words } from "@/components/motion/text";
 import { Rating } from "@/components/food-marks";
 import { splitSize } from "@/domain/dish-name";
 import { CUISINES } from "@/domain/food";
+import { celebrationOn } from "@/domain/festivals";
 import { searchInput, searchRestaurants } from "@/server/catalogue";
 import { requirePageProfile } from "@/server/page-user";
-import { MEAL_TITLES, mealTime, suggestDishes } from "@/server/suggestions";
+import { celebrationDishes, MEAL_TITLES, mealTime, suggestDishes } from "@/server/suggestions";
 
 export const metadata: Metadata = { title: "Restaurants" };
 
@@ -72,12 +74,14 @@ function Toggle({ href, on, children }: { href: string; on: boolean; children: s
 
 export default async function RestaurantsPage({ searchParams }: PageProps<"/restaurants">) {
   const { user, profile } = await requirePageProfile();
-  const filters = readFilters(await searchParams);
+  const params = await searchParams;
+  const filters = readFilters(params);
   const search = (input: object) =>
     searchRestaurants(user.id, searchInput.parse({ limit: 20, ...input }));
   const now = new Date();
   // Ideas are for someone who has not started looking for something yet.
   const looking = Object.values(filters).some((value) => value !== undefined);
+  const today = celebrationOn(now, typeof params.festival === "string" ? params.festival : undefined);
   const [ideas, all, result] = await Promise.all([
     looking ? [] : suggestDishes(user.id, profile, now),
     search({}),
@@ -89,6 +93,9 @@ export default async function RestaurantsPage({ searchParams }: PageProps<"/rest
       max_eta_minutes: filters.fast && Number(filters.fast),
     }),
   ]);
+  const festive = looking
+    ? null
+    : await celebrationDishes(profile, today.dishes, ideas.map(({ dish }) => dish));
   const cuisines = CUISINES.filter((name) =>
     all.restaurants.some(({ cuisine }) => cuisine === name),
   );
@@ -118,6 +125,8 @@ export default async function RestaurantsPage({ searchParams }: PageProps<"/rest
                 <Search className="size-5" />
               </button>
             </form>
+
+            {festive && <FestivalBanner celebration={{ ...today, dishes: festive }} className="mt-5" />}
 
             {ideas.length > 0 && (
               <section className="mt-5">

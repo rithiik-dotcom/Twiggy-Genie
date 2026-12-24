@@ -7,7 +7,8 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { NO_BUTTON, YES_BUTTON, YES_SCHEDULE_BUTTON } from "@/domain/language";
 import type { Suggestion } from "@/server/suggestions";
 import { DishArt } from "./art/dish-art";
-import { Genie } from "./art/genie";
+import { Genie, type Hat } from "./art/genie";
+import { type Celebration, FestivalBanner } from "./festival-banner";
 import { useConversation, type News } from "./conversation";
 import { MessageCards } from "./message-cards";
 import { nth, Words } from "./motion/text";
@@ -91,17 +92,22 @@ function Welcome({
   greeting,
   goodFor,
   suggestions,
+  celebration,
+  hat,
   onPick,
 }: {
   greeting: string;
   goodFor: string;
   suggestions: Suggestion[];
+  celebration: Celebration;
+  hat?: Hat;
   onPick: (ask: string) => void;
 }) {
   return (
     <div className="flex min-h-full flex-col justify-center py-6">
+      <FestivalBanner celebration={celebration} onPick={onPick} className="mb-6" />
       <div className="flex items-end gap-4 sm:gap-6">
-        <Genie mood="wave" className="deal-in w-24 shrink-0 sm:w-36" />
+        <Genie mood="wave" hat={hat} className="deal-in w-24 shrink-0 sm:w-36" />
         <h1 className="pb-2 text-3xl leading-tight sm:text-4xl">
           <Words text={`${greeting}.`} start={2} />
           <br />
@@ -135,11 +141,16 @@ export function Chat({
   greeting,
   goodFor,
   suggestions,
+  celebration,
+  hat,
   ask,
 }: {
   greeting: string;
   goodFor: string;
   suggestions: Suggestion[];
+  /** The festival or season of today. */
+  celebration: Celebration;
+  hat?: Hat;
   /** Text to start the box with, such as what was typed on the home page. */
   ask: string;
 }) {
@@ -190,7 +201,7 @@ export function Chat({
       <div className="min-h-0 flex-1 overflow-y-auto" aria-live="polite">
         <div className="mx-auto h-full max-w-3xl px-4">
           {messages.length === 0 && (
-            <Welcome greeting={greeting} goodFor={goodFor} suggestions={suggestions} onPick={(text) => send(text)} />
+            <Welcome greeting={greeting} goodFor={goodFor} suggestions={suggestions} celebration={celebration} hat={hat} onPick={(text) => send(text)} />
           )}
           {messages.length > 0 && (
             <div className="space-y-6 py-5">
