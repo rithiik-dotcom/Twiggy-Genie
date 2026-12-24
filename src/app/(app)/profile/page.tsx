@@ -1,4 +1,4 @@
-import { Settings } from "lucide-react";
+import { Settings, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -40,6 +40,11 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              {profile && (
+                <Link href="/wallet" className="button-secondary">
+                  <Wallet className="size-4" aria-hidden="true" /> Wallet
+                </Link>
+              )}
               <Link href="/profile/account" className="button-secondary">
                 <Settings className="size-4" aria-hidden="true" /> Account settings
               </Link>

@@ -11,6 +11,7 @@ import { SchedulePlan } from "./schedule-card";
 import { useShop } from "./shop";
 import type { ToolOutputs } from "./step-facts";
 import { outputOf } from "./tool-trace";
+import { VoucherCode, voucherRules } from "./voucher";
 
 const MAX_DISHES = 6;
 
@@ -100,7 +101,7 @@ function OrderCard({ order }: { order: ToolOutputs["place_order"] }) {
       <OrderProgress order={live} />
       <p className="mt-3 text-base text-muted">
         {live.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")} from{" "}
-        {live.restaurant.name}, ₹{live.total}
+        {live.restaurant.name}, ₹{live.payment?.to_pay ?? live.total}
       </p>
       <CancelOrder order={live} />
     </div>
@@ -126,7 +127,33 @@ function RefundCard({ restaurant, items, refund }: ToolOutputs["report_problem"]
           <span>Refund</span>
           <span className="tabular-nums">₹{refund}</span>
         </p>
-        <p className="mt-1 text-base text-muted">This is a demo. No real money moves.</p>
+        <p className="mt-1 text-base text-muted">It is in your Twiggy Wallet. This is a demo, so no real money moves.</p>
+        <Link href="/wallet" className="button-quiet mt-2">See my refunds</Link>
+      </div>
+    </div>
+  );
+}
+
+function WalletCard({ balance, vouchers }: ToolOutputs["view_wallet"]) {
+  return (
+    <div className="card rise-in max-w-md overflow-hidden">
+      <p className="flex justify-between bg-brand px-4 pt-3 pb-2 font-bold">
+        <span>Twiggy Wallet</span>
+        <span className="tabular-nums">₹{balance}</span>
+      </p>
+      <div className="p-4 text-base">
+        <ul className="space-y-3">
+          {vouchers.filter(({ used }) => !used).map((voucher, i) => (
+            <li key={voucher.code} style={nth(i)} className="deal-in flex items-center justify-between gap-3 leading-snug">
+              <span>
+                <span className="block font-semibold">{voucher.title}</span>
+                <span className="block text-muted">{voucherRules(voucher)}</span>
+              </span>
+              <VoucherCode code={voucher.code} />
+            </li>
+          ))}
+        </ul>
+        <Link href="/wallet" className="button-quiet mt-2">Open my wallet</Link>
       </div>
     </div>
   );
@@ -165,6 +192,9 @@ export function MessageCards({ calls, reply }: { calls: DynamicToolUIPart[]; rep
   }
   const report = outputOf(last, "report_problem");
   if (report) return <RefundCard {...report} />;
+
+  const wallet = outputOf(last, "view_wallet");
+  if (wallet) return <WalletCard {...wallet} />;
 
   const search = outputOf(last, "search_restaurants");
   const menu = outputOf(last, "get_menu");

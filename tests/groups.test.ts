@@ -18,7 +18,8 @@ import { POST as demo } from "@/app/api/auth/demo/route";
 import { GET as readProfile } from "@/app/api/profile/route";
 import { addToCart, viewCart } from "@/server/carts";
 import { removeOldGroups } from "@/server/groups";
-import { listOrders, placeOrder, previewOrder } from "@/server/orders";
+import { cancelOrder, listOrders, placeOrder, previewOrder } from "@/server/orders";
+import { viewWallet } from "@/server/wallet";
 import { newUser, request, sessionCookie } from "./helpers";
 
 beforeAll(async () => {
@@ -223,6 +224,10 @@ test("shares always add up to the bill, and who eats nothing pays nothing", () =
   expect(shares("own", [100, 250, 0])).toEqual([100, 250, 0]);
   expect(shares("equal", [100, 0, 250, 150])).toEqual([167, 0, 167, 166]);
   expect(shares("equal", [0, 0])).toEqual([0, 0]);
+  // A voucher makes every share smaller, in proportion or equally.
+  expect(shares("host", [300, 100], 50)).toEqual([350, 0]);
+  expect(shares("own", [300, 100, 0], 50)).toEqual([263, 87, 0]);
+  expect(shares("equal", [300, 100, 0], 51)).toEqual([175, 174, 0]);
   for (const split of SPLITS) {
     for (let people = 1; people <= 10; people++) {
       const totals = Array.from({ length: people }, (_, i) => (i * 137) % 401);
@@ -264,4 +269,23 @@ test("the host picks the split, and friends mark their share as paid", async () 
   expect((await send(paid, "POST", ravi)).status).toBe(200);
   const seen = (await send(view, "GET", host.cookie)).data.people;
   expect(seen.map(({ has_paid }: { has_paid: boolean }) => has_paid)).toEqual([false, true, false]);
+});
+
+test("a voucher makes the shares smaller, and the wallet pays the whole bill", async () => {
+  const dish = await safe();
+  const ravi = await friend("Ravi");
+  await add(host.cookie, dish.id);
+  await add(ravi, dish.id);
+  await send(setSplit, "PUT", host.cookie, { split: "equal" });
+  const shown = await send(preview, "POST", host.cookie, { voucher: "WELCOME50", payment_method: "wallet" });
+  const paidTotal = 2 * dish.price - 50;
+  expect(shown.data.payment.to_pay).toBe(paidTotal);
+  expect(shown.data.shares.map(({ share }: { share: number }) => share)).toEqual([paidTotal / 2, paidTotal / 2]);
+
+  const { order_id } = (await send(order, "POST", host.cookie, shown.data)).data;
+  expect((await viewWallet(host.id)).balance).toBe(1000 - paidTotal);
+  const seen = (await send(view, "GET", ravi)).data;
+  expect(seen.people.map(({ share }: { share: number }) => share)).toEqual([paidTotal / 2, paidTotal / 2]);
+  await cancelOrder(host.id, order_id);
+  expect((await viewWallet(host.id)).balance).toBe(1000);
 });

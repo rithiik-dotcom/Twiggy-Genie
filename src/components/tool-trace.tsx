@@ -13,6 +13,7 @@ const LABELS: Record<string, [running: string, done: string]> = {
   track_order: ["Checking the order", "Checked the order"],
   order_history: ["Looking at past orders", "Looked at past orders"],
   report_problem: ["Checking what went wrong", "Reported the problem"],
+  view_wallet: ["Looking at your wallet", "Looked at your wallet"],
   preview_schedule: ["Planning the order", "Planned the order"],
   approve_schedule: ["Starting the schedule", "Started the schedule"],
   list_schedules: ["Looking at your schedules", "Looked at your schedules"],
@@ -27,6 +28,8 @@ type ToolResult = {
   total?: number;
   status?: string;
   refund?: number;
+  balance?: number;
+  payment?: { to_pay: number };
   when?: string;
 };
 
@@ -66,7 +69,8 @@ function summary(result: ToolResult) {
   return [
     result.when,
     result.restaurant?.name,
-    result.total !== undefined && `₹${result.total}`,
+    result.total !== undefined && `₹${result.payment?.to_pay ?? result.total}`,
+    result.balance !== undefined && `₹${result.balance}`,
     result.refund !== undefined && `₹${result.refund} demo refund`,
     result.status?.toLowerCase().replaceAll("_", " "),
   ]

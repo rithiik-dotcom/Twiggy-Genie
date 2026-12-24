@@ -33,6 +33,7 @@ import {
   trackLatestOrder,
   trackOrder,
 } from "@/server/orders";
+import { viewWallet } from "@/server/wallet";
 import {
   cartOutput,
   historyOutput,
@@ -44,6 +45,7 @@ import {
   schedulePreviewOutput,
   schedulesOutput,
   searchOutput,
+  walletOutput,
 } from "./schemas";
 
 export const INSTRUCTIONS = `Twiggy delivers food in 6 Indian cities. The user's diet, allergies, city and budget are already on their profile, and every tool applies them.
@@ -53,6 +55,7 @@ To order: search_restaurants or get_menu, add_to_cart, preview_order, show the u
 - Never call place_order until the user has said yes to that exact preview.
 - If place_order asks for a second confirmation, ask the user again. Do not answer for them.
 - For a later time or a repeating order, use preview_schedule instead of preview_order, then approve_schedule after a clear yes to that exact plan. The time is when the order is placed, never when the food arrives. Say both, using "arrives" from the result.
+- Pay and vouchers: only when the user asks. Pass payment_method and voucher to preview_order, never pick them yourself and do not ask about them. If the preview has payment, say the discount and to_pay. Nobody can add money to the wallet with a tool: the user does it on the Wallet page of the website.
 - If a request is too vague to search for, ask one short question first.
 - If nothing matches, give the user the real reason (no_match_reason) and offer one or two dishes from alternatives, by name. Never name a dish or restaurant that no tool returned.
 - If they named a restaurant or dish that search cannot find, tell them it was not found first. Do not put a substitute in the cart until they agree to it or tell you to choose.
@@ -221,7 +224,7 @@ export function createMcpServer(userId: string) {
     {
       title: "Report a missing or wrong dish",
       description:
-        "For a delivered order with a missing or wrong dish. Get the order and dish ids from order_history. If the user did not say which dish, or how many when they ordered more than one, ask first. The server works out the refund. Never promise a different amount, and never report a dish the user did not mention.",
+        "For a delivered order with a missing or wrong dish. Get the order and dish ids from order_history. If the user did not say which dish, or how many when they ordered more than one, ask first. The server works out the refund and puts it in the Twiggy Wallet. Never promise a different amount, and never report a dish the user did not mention.",
       inputSchema: reportProblemInput,
       outputSchema: problemOutput,
       annotations: WRITE,
@@ -230,10 +233,23 @@ export function createMcpServer(userId: string) {
   );
 
   server.registerTool(
+    "view_wallet",
+    {
+      title: "View wallet",
+      description:
+        "The user's Twiggy Wallet: balance, refunds, payments, and the vouchers and payment offers. Use it for \"how much is in my wallet\", \"where is my refund\" or \"any offers\". All demo money.",
+      inputSchema: z.object({}),
+      outputSchema: walletOutput,
+      annotations: READ,
+    },
+    () => run(() => viewWallet(userId)),
+  );
+
+  server.registerTool(
     "cancel_order",
     {
       title: "Cancel order",
-      description: "Cancel an order. Works until the kitchen starts cooking.",
+      description: "Cancel an order. Works until the kitchen starts cooking. What was paid by wallet, UPI or card goes to the Twiggy Wallet.",
       inputSchema: z.object({ order_id: z.string().max(100) }),
       outputSchema: orderOutput,
       annotations: { ...DESTRUCTIVE, idempotentHint: true },

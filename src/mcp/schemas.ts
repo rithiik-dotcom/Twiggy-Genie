@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { DIETS, VEG_TYPES } from "@/domain/food";
 import { PROBLEMS } from "@/domain/order-problems";
+import { PAYMENT_METHODS } from "@/domain/payment";
+import { WALLET_KINDS } from "@/domain/wallet";
 
 const rupees = z.number().int().describe("Rupees");
 const restaurantRef = z.object({ id: z.string(), name: z.string() });
@@ -26,6 +28,40 @@ const dish = z.object({
   price: rupees,
   rating: z.number(),
   eta_minutes: z.number().int(),
+});
+
+const payment = z
+  .object({
+    method: z.enum(PAYMENT_METHODS),
+    voucher: z.string().nullable(),
+    discount: rupees,
+    to_pay: rupees.describe("The total minus the discount. Tell the user this amount"),
+  })
+  .optional()
+  .describe("Only when a way to pay or a voucher was chosen. A demo, no real money moves");
+
+export const walletOutput = z.object({
+  balance: rupees.describe("Demo money the user can order with"),
+  entries: z
+    .array(
+      z.object({
+        kind: z.enum(WALLET_KINDS).describe("refund: a missing or wrong dish. cancelled: money back for a cancelled order"),
+        amount: rupees.describe("Negative when the user paid"),
+        note: z.string(),
+        order_id: z.string().nullable(),
+        at: z.string(),
+      }),
+    )
+    .describe("Newest first"),
+  vouchers: z.array(
+    z.object({
+      code: z.string(),
+      title: z.string(),
+      min_total: rupees.describe("The dishes have to cost at least this much"),
+      payment_method: z.enum(PAYMENT_METHODS).nullable().describe("Works only when paying this way. Null means any way"),
+      used: z.boolean(),
+    }),
+  ),
 });
 
 export const searchOutput = z.object({
@@ -104,6 +140,7 @@ export const previewOutput = cartOutput.extend({
   expires_at: z.string(),
   needs_second_confirmation: z.boolean(),
   address: z.string(),
+  payment,
 });
 
 const status = z.enum([
@@ -231,4 +268,5 @@ export const orderOutput = z.object({
   address: z.string(),
   eta_minutes: z.number().int(),
   timeline: z.array(z.object({ status, at: z.string() })),
+  payment,
 });

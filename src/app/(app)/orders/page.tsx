@@ -1,4 +1,4 @@
-import { CalendarClock } from "lucide-react";
+import { CalendarClock, Wallet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { OrderList } from "@/components/order-list";
@@ -20,9 +20,14 @@ export default async function OrdersPage() {
         <div className="mx-auto max-w-3xl px-4 py-8 sm:py-10">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-4xl leading-tight"><Words text="Your orders" /></h1>
-            <Link href="/orders/schedules" className="button-secondary">
-              <CalendarClock className="size-4" aria-hidden="true" /> My schedules
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/wallet" className="button-secondary">
+                <Wallet className="size-4" aria-hidden="true" /> Wallet and refunds
+              </Link>
+              <Link href="/orders/schedules" className="button-secondary">
+                <CalendarClock className="size-4" aria-hidden="true" /> My schedules
+              </Link>
+            </div>
           </div>
           {failed.map(({ schedule_id, restaurant, problem }) => (
             <p key={schedule_id} className="mt-5 rounded-xl bg-brand-soft px-4 pt-3 pb-2.5">

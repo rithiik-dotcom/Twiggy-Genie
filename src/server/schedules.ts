@@ -9,7 +9,6 @@ import {
   scheduleRuns,
   schedules,
 } from "@/db/schema";
-import { DEFAULT_PAYMENT } from "@/domain/payment";
 import {
   daysText,
   isTooFarAhead,
@@ -29,6 +28,7 @@ import {
   SECOND_CONFIRMATION_ABOVE as MOST_PER_ORDER,
 } from "./orders";
 import { getProfile, requireProfile } from "./profiles";
+import { choicesOf, priceOrder } from "./wallet";
 
 type Schedule = typeof schedules.$inferSelect;
 
@@ -348,8 +348,7 @@ async function orderNow(tx: Db, plan: Schedule, now: Date) {
     confirmationId,
     address,
     placedAt: now,
-    paymentMethod: DEFAULT_PAYMENT,
-  });
+  }, await priceOrder(tx, plan.userId, total, choicesOf({})));
   return { orderId };
 }
 

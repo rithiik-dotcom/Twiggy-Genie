@@ -64,6 +64,13 @@
       "when": 1798104134500,
       "tag": "0008_group_split",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798105699819,
+      "tag": "0009_wallet_and_vouchers",
+      "breakpoints": true
     }
   ]
 }

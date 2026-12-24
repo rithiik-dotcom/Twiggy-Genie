@@ -293,8 +293,11 @@ export function GroupOrder({
           <People group={group} onRemove={(id) => void send("DELETE", `/members/${id}`)} />
           <p className="flex justify-between py-3 text-lg font-bold">
             <span>Total</span>
-            <span className="tabular-nums">₹{group.total}</span>
+            <span className="tabular-nums">₹{(group.total ?? 0) - group.discount}</span>
           </p>
+          {group.discount > 0 && (
+            <p className="-mt-3 pb-3 text-base text-leaf">After ₹{group.discount} off with a voucher</p>
+          )}
         </div>
         <YourShare group={group} onPaid={() => void send("POST", "/paid")} />
         {status === "open" && !you.is_host && (

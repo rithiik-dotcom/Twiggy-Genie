@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb, type Db } from "@/db/client";
 import { confirmations, orderItems, orderProblems, orders, restaurants } from "@/db/schema";
 import { canReport } from "@/domain/order-problems";
-import { DEFAULT_PAYMENT, PAYMENT_METHODS, type PaymentMethod } from "@/domain/payment";
+import { DEFAULT_PAYMENT, type Payment } from "@/domain/payment";
 import { orderProgress } from "@/domain/order-status";
 import {
   assertOrderable,
@@ -16,13 +16,14 @@ import {
 } from "./carts";
 import { HttpError } from "./http";
 import { requireProfile, type Profile } from "./profiles";
+import { addWalletEntry, choicesOf, payInput, priceOrder, returnPayment, type PayInput } from "./wallet";
 
 const CONFIRMATION_LIFETIME_MS = 10 * 60 * 1000;
 const RECENT_ORDERS = 20;
 /** Orders above this many rupees need a second yes. */
 export const SECOND_CONFIRMATION_ABOVE = 2000;
 
-export const previewOrderInput = z.object({
+export const previewOrderInput = payInput.extend({
   max_total: z
     .number()
     .positive()
@@ -36,9 +37,9 @@ export const placeOrderInput = z.object({
   confirmation_id: z.string().max(100),
 });
 
-/** Only the web page asks how to pay, so assistants keep a single question. */
+/** The web page can still change how to pay. Assistants say it at the preview. */
 export const checkoutInput = placeOrderInput.extend({
-  payment_method: z.enum(PAYMENT_METHODS).default(DEFAULT_PAYMENT),
+  payment_method: payInput.shape.payment_method,
 });
 
 export const rateOrderInput = z.object({ stars: z.number().int().min(1).max(5) });
@@ -70,12 +71,15 @@ export async function insertOrder(
     confirmationId: string;
     address: string;
     placedAt: Date;
-    paymentMethod: PaymentMethod;
   },
+  { method, voucher, discount, to_pay }: Payment,
 ) {
   const id = newId("ord");
   await tx.insert(orders).values({
     ...order,
+    paymentMethod: method,
+    voucher,
+    discount,
     id,
     restaurantId: cart.restaurant.id,
     total: cart.total,
@@ -92,6 +96,15 @@ export async function insertOrder(
       quantity,
     })),
   );
+  if (method === "wallet") {
+    await addWalletEntry(tx, {
+      userId: order.userId,
+      orderId: id,
+      kind: "paid",
+      amount: -to_pay,
+      note: cart.restaurant.name,
+    });
+  }
   return id;
 }
 
@@ -124,6 +137,7 @@ export async function issueConfirmation(
   userId: string,
   cartHash: string,
   step: 1 | 2,
+  { payment_method, voucher }: PayInput = {},
 ) {
   await tx
     .delete(confirmations)
@@ -132,13 +146,17 @@ export async function issueConfirmation(
   const expiresAt = new Date(Date.now() + CONFIRMATION_LIFETIME_MS);
   await tx
     .insert(confirmations)
-    .values({ id, userId, cartHash, step, expiresAt });
+    .values({ id, userId, cartHash, step, expiresAt, paymentMethod: payment_method, voucher });
   return { confirmation_id: id, expires_at: expiresAt.toISOString() };
 }
 
+/** Without a choice, a preview looks the same as it always did. */
+export const isChosen = ({ payment_method, voucher }: PayInput) =>
+  payment_method !== undefined || voucher !== undefined;
+
 export async function previewOrder(
   userId: string,
-  { max_total = Infinity }: z.output<typeof previewOrderInput> = {},
+  { max_total = Infinity, ...pay }: z.output<typeof previewOrderInput> = {},
 ) {
   return getDb().transaction(async (tx) => {
     await lockUser(tx, userId);
@@ -153,11 +171,13 @@ export async function previewOrder(
       );
     }
 
+    const payment = await priceOrder(tx, userId, cart.total, choicesOf(pay));
     return {
-      ...(await issueConfirmation(tx, userId, hashCart(cart, profile), 1)),
+      ...(await issueConfirmation(tx, userId, hashCart(cart, profile), 1, pay)),
       needs_second_confirmation: cart.total > SECOND_CONFIRMATION_ABOVE,
       address: profile.address,
       ...publicCart(cart, profile),
+      ...(isChosen(pay) && { payment }),
     };
   });
 }
@@ -173,7 +193,7 @@ export const placeOrder = (userId: string, input: PlaceInput) =>
  */
 export async function placeConfirmed(
   userId: string,
-  { confirmation_id, payment_method = DEFAULT_PAYMENT }: PlaceInput,
+  { confirmation_id, payment_method }: PlaceInput,
   load: (tx: Db, userId: string) => Promise<Basket>,
   afterwards: (tx: Db, orderId: string) => Promise<void>,
 ) {
@@ -222,6 +242,13 @@ export async function placeConfirmed(
       );
     }
 
+    const pay = {
+      payment_method: payment_method ?? confirmation.paymentMethod ?? undefined,
+      voucher: confirmation.voucher ?? undefined,
+    };
+    const payment = await priceOrder(tx, userId, cart.total, choicesOf(pay));
+
+    // The full price counts, so a voucher cannot get around the second yes.
     if (cart.total > SECOND_CONFIRMATION_ABOVE && confirmation.step === 1) {
       return {
         askAgain: await issueConfirmation(
@@ -229,6 +256,7 @@ export async function placeConfirmed(
           userId,
           confirmation.cartHash,
           2,
+          pay,
         ),
         total: cart.total,
       };
@@ -239,8 +267,7 @@ export async function placeConfirmed(
       confirmationId: confirmation.id,
       address,
       placedAt: now,
-      paymentMethod: payment_method,
-    });
+    }, payment);
     await tx
       .update(confirmations)
       .set({ usedAt: now })
@@ -307,6 +334,15 @@ async function findOrders(db: Db, userId: string, orderId?: string) {
         status,
         at: at.toISOString(),
       })),
+      // Most orders have neither, and then they look the same as before.
+      ...((order.discount > 0 || order.paymentMethod === "wallet") && {
+        payment: {
+          method: order.paymentMethod,
+          voucher: order.voucher,
+          discount: order.discount,
+          to_pay: order.total - order.discount,
+        },
+      }),
     };
   });
 }
@@ -385,6 +421,7 @@ export async function cancelOrder(userId: string, orderId: string) {
       .update(orders)
       .set({ cancelledAt: new Date() })
       .where(eq(orders.id, orderId));
+    await returnPayment(tx, userId, orderId);
     return trackOrder(userId, orderId, tx);
   });
 }

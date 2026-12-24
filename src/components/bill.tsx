@@ -1,13 +1,15 @@
 import { Clock, MapPin, TriangleAlert } from "lucide-react";
+import { PAYMENT_NAMES, type Payment } from "@/domain/payment";
 import type { Cart } from "./shop";
 
 type BillProps = Pick<Cart, "total" | "eta_minutes" | "warnings"> & {
   items: Omit<Cart["items"][number], "problem">[];
   address?: string;
+  payment?: Payment;
 };
 
 /** What the user agrees to: dishes, total, time, address and any warning. */
-export function Bill({ items, total, eta_minutes, warnings, address }: BillProps) {
+export function Bill({ items, total, eta_minutes, warnings, address, payment }: BillProps) {
   return (
     <div className="receipt text-base">
       <ul className="space-y-1.5">
@@ -31,12 +33,19 @@ export function Bill({ items, total, eta_minutes, warnings, address }: BillProps
             <dd className="tabular-nums">₹{rupees}</dd>
           </div>
         ))}
+        {payment?.voucher && (
+          <div key={payment.voucher} className="deal-in flex justify-between gap-4 font-semibold text-leaf">
+            <dt>Voucher {payment.voucher}</dt>
+            <dd className="tabular-nums">−₹{payment.discount}</dd>
+          </div>
+        )}
       </dl>
       <p className="mt-1 text-base text-muted">Delivery and taxes are ₹0 in this demo.</p>
       <p className="mt-3 flex justify-between border-t border-dashed border-ink/25 pt-3 text-lg font-bold">
         <span>To pay</span>
-        <span className="tabular-nums">₹{total}</span>
+        <span className="tabular-nums">₹{payment?.to_pay ?? total}</span>
       </p>
+      {payment && <p className="text-muted">{PAYMENT_NAMES[payment.method]}</p>}
       <div className="mt-2 space-y-1 text-muted">
         <p className="flex items-center gap-2">
           <Clock className="size-4 shrink-0" aria-hidden="true" /> About {eta_minutes} minutes

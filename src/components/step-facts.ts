@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { DIET_NAMES, type Diet } from "@/domain/food";
+import { PAYMENT_NAMES, type Payment } from "@/domain/payment";
 import type {
   cartOutput,
   historyOutput,
@@ -11,6 +12,7 @@ import type {
   schedulePreviewOutput,
   schedulesOutput,
   searchOutput,
+  walletOutput,
 } from "@/mcp/schemas";
 
 export type ToolOutputs = {
@@ -24,6 +26,7 @@ export type ToolOutputs = {
   track_order: z.infer<typeof orderOutput>;
   order_history: z.infer<typeof historyOutput>;
   report_problem: z.infer<typeof problemOutput>;
+  view_wallet: z.infer<typeof walletOutput>;
   cancel_order: z.infer<typeof orderOutput>;
   preview_schedule: z.infer<typeof schedulePreviewOutput>;
   approve_schedule: z.infer<typeof scheduleOutput>;
@@ -108,11 +111,21 @@ function cartFacts({ restaurant, items, total, eta_minutes, warnings }: ToolOutp
   ];
 }
 
+function paymentFacts(payment?: Payment): Fact[] {
+  if (!payment) return [];
+  const { method, voucher, discount, to_pay } = payment;
+  return [
+    ...(voucher ? [["Voucher", `${voucher}, ₹${discount} off`] as Fact] : []),
+    ["To pay", `₹${to_pay}, ${PAYMENT_NAMES[method]}, demo only`],
+  ];
+}
+
 function orderFacts(order: ToolOutputs["track_order"]): Fact[] {
   return [
     ["Restaurant", order.restaurant.name],
     ["Dishes", ...dishLines(order.items)],
     ["Total", `₹${order.total}`],
+    ...paymentFacts(order.payment),
     ["Status", sentence(words(order.status.toLowerCase()))],
     ...(order.minutes_left === null ? [] : [["Arrives in", `about ${order.minutes_left} minutes`] as Fact]),
     ["Address", order.address],
@@ -181,6 +194,7 @@ const FACTS: { [Name in keyof ToolOutputs]: (result: ToolOutputs[Name], input: I
   view_cart: cartFacts,
   preview_order: (preview, { max_total }) => [
     ...cartFacts(preview),
+    ...paymentFacts(preview.payment),
     ["Address", preview.address],
     ...(max_total === undefined ? [] : [["Your limit", `₹${max_total}`] as Fact]),
     ["Next", preview.needs_second_confirmation ? "Waits for two yeses from you, because it is above ₹2,000" : "Waits for your yes"],
@@ -200,8 +214,17 @@ const FACTS: { [Name in keyof ToolOutputs]: (result: ToolOutputs[Name], input: I
   report_problem: ({ restaurant, items, refund }) => [
     ["Restaurant", restaurant.name],
     ["Reported", ...items.map(({ name, quantity, problem }) => `${quantity} × ${name}, ${problem}`)],
-    ["Refund", `₹${refund}, demo only`],
+    ["Refund", `₹${refund} to your Twiggy Wallet, demo only`],
   ],
+  view_wallet: ({ balance, entries, vouchers }) => {
+    const refunds = entries.filter(({ kind }) => kind === "refund" || kind === "cancelled");
+    const usable = vouchers.filter(({ used }) => !used);
+    return [
+      ["Balance", `₹${balance}, demo only`],
+      ["Refunds", ...(refunds.length > 0 ? some(refunds.map(({ amount, note }) => `₹${amount}: ${note}`)) : ["None yet"])],
+      ["Vouchers left", ...(usable.length > 0 ? usable.map(({ code, title }) => `${code}: ${title}`) : ["None"])],
+    ];
+  },
   preview_schedule: (plan) => [...planFacts(plan), ["Next", "Waits for your yes"]],
   approve_schedule: (plan) => [
     ...planFacts(plan),

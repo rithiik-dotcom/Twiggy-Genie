@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { DEFAULT_PAYMENT, type PaymentMethod } from "@/domain/payment";
 import type { previewGroup } from "@/server/groups";
 import { call } from "./api";
 import { Bill } from "./bill";
 import { Dialog } from "./dialog";
-import { PaymentChoice } from "./payment-choice";
+import { FIRST_CHOICE, PaymentChoice, type PayChoice } from "./payment-choice";
 
 type Preview = Awaited<ReturnType<typeof previewGroup>>;
 
@@ -16,7 +15,10 @@ export function GroupCheckout({ groupId, onOrdered }: { groupId: string; onOrder
   /** The id for the second yes, once the server has asked for it. */
   const [secondId, setSecondId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [payment, setPayment] = useState<PaymentMethod>(DEFAULT_PAYMENT);
+  const [choice, setChoice] = useState<PayChoice>(FIRST_CHOICE);
+  /** Why another way to pay or a voucher did not work. */
+  const [payProblem, setPayProblem] = useState<string | null>(null);
+  const toPay = preview?.payment?.to_pay ?? preview?.total;
   const [busy, setBusy] = useState(false);
 
   function close() {
@@ -25,20 +27,36 @@ export function GroupCheckout({ groupId, onOrdered }: { groupId: string; onOrder
     setProblem(null);
   }
 
+  const load = (pay: PayChoice) =>
+    call<Preview>("POST", `/api/groups/${groupId}/preview`, pay);
+
   async function check() {
     close();
+    setChoice(FIRST_CHOICE);
+    setPayProblem(null);
     setBusy(true);
-    const { data, error } = await call<Preview>("POST", `/api/groups/${groupId}/preview`);
+    const { data, error } = await load(FIRST_CHOICE);
     setBusy(false);
     if (data) setPreview(data);
     else setProblem(error.message);
+  }
+
+  /** After a refusal the bill on the screen still counts. */
+  async function pay(wanted: PayChoice) {
+    setBusy(true);
+    const { data, error } = await load(wanted);
+    setBusy(false);
+    setPayProblem(error?.message ?? null);
+    if (!data) return;
+    setChoice(wanted);
+    // Null means the dialog was closed in the meantime.
+    setPreview((now) => now && data);
   }
 
   async function place(id: string) {
     setBusy(true);
     const { error } = await call("POST", `/api/groups/${groupId}/order`, {
       confirmation_id: id,
-      payment_method: payment,
     });
     if (!error) {
       await onOrdered();
@@ -68,7 +86,7 @@ export function GroupCheckout({ groupId, onOrdered }: { groupId: string; onOrder
       {preview && (
         <Dialog
           key={secondId}
-          title={secondId ? `Spend ₹${preview.total}?` : "Check the group order"}
+          title={secondId ? `Spend ₹${toPay}?` : "Check the group order"}
           onClose={close}
         >
           {secondId ? (
@@ -95,7 +113,7 @@ export function GroupCheckout({ groupId, onOrdered }: { groupId: string; onOrder
                   <p className="mt-1 text-muted">You pay the whole bill now, and your friends pay you back.</p>
                 </div>
               )}
-              <PaymentChoice payment={payment} setPayment={setPayment} />
+              <PaymentChoice choice={choice} total={preview.total} busy={busy} problem={payProblem} onChange={(wanted) => void pay(wanted)} />
             </>
           )}
           <button
@@ -104,7 +122,7 @@ export function GroupCheckout({ groupId, onOrdered }: { groupId: string; onOrder
             disabled={busy}
             onClick={() => void place(secondId ?? preview.confirmation_id)}
           >
-            {busy ? "Placing the order…" : secondId ? "Yes, order it" : `Place order, ₹${preview.total}`}
+            {busy ? "Placing the order…" : secondId ? "Yes, order it" : `Place order, ₹${toPay}`}
           </button>
         </Dialog>
       )}

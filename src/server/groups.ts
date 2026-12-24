@@ -13,6 +13,7 @@ import { menuFor } from "./catalogue";
 import { HttpError } from "./http";
 import { countWebRequest, limitByAddress } from "./limits";
 import {
+  isChosen,
   issueConfirmation,
   newId,
   placeConfirmed,
@@ -22,6 +23,7 @@ import {
   type checkoutInput,
 } from "./orders";
 import { requireProfile, type Profile } from "./profiles";
+import { choicesOf, priceOrder, type PayInput } from "./wallet";
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -126,13 +128,13 @@ async function loadLines(db: Db, groupId: string) {
 }
 
 /** Everybody with what they ordered and what they pay. The host comes first. */
-function billOf(group: Group, hostName: string, members: Member[], lines: Awaited<ReturnType<typeof loadLines>>) {
+function billOf(group: Group, hostName: string, members: Member[], lines: Awaited<ReturnType<typeof loadLines>>, discount = 0) {
   const people = [{ id: null, name: hostName, paidAt: null }, ...members].map(({ id, name, paidAt }) => {
     const mine = lines.filter(({ memberId }) => memberId === id);
     const total = mine.reduce((sum, { dish, quantity }) => sum + dish.price * quantity, 0);
     return { id, name, paidAt, lines: mine, total };
   });
-  const parts = shares(group.split, people.map(({ total }) => total));
+  const parts = shares(group.split, people.map(({ total }) => total), discount);
   return people.map((person, i) => ({ ...person, share: parts[i] }));
 }
 
@@ -198,7 +200,9 @@ export async function viewGroup(groupId: string, visitor: Visitor) {
       .where(eq(users.id, group.hostId)),
   ]);
   const you = findPerson(group, members, visitor);
-  const people = billOf(group, names.host, members, lines).map(
+  const order = you && group.orderId ? await trackOrder(group.hostId, group.orderId) : null;
+  const discount = order?.payment?.discount ?? 0;
+  const people = billOf(group, names.host, members, lines, discount).map(
     ({ id, name, lines: mine, total, share, paidAt }) => ({
       member_id: id,
       name,
@@ -216,7 +220,6 @@ export async function viewGroup(groupId: string, visitor: Visitor) {
       has_paid: paidAt !== null,
     }),
   );
-  const order = you && group.orderId ? await trackOrder(group.hostId, group.orderId) : null;
   return {
     group_id: group.id,
     restaurant: { id: group.restaurantId, name: names.restaurant },
@@ -229,6 +232,7 @@ export async function viewGroup(groupId: string, visitor: Visitor) {
     people: you ? people : [],
     people_count: people.length,
     total: you ? summarise(lines, host).total : null,
+    discount,
     order: order && { status: order.status, minutes_left: order.minutes_left },
   };
 }
@@ -410,13 +414,14 @@ async function loadBasket(tx: Db, hostId: string, groupId: string) {
   return { ...basket, group, members, lines };
 }
 
-export async function previewGroup(groupId: string, hostId: string) {
+export async function previewGroup(groupId: string, hostId: string, pay: PayInput = {}) {
   return getDb().transaction(async (tx) => {
     await lockUser(tx, hostId);
     const { cart, address, hash, group, members, lines } = await loadBasket(tx, hostId, groupId);
     const [host] = await tx.select({ name: users.name }).from(users).where(eq(users.id, hostId));
+    const payment = await priceOrder(tx, hostId, cart.total, choicesOf(pay));
     return {
-      ...(await issueConfirmation(tx, hostId, hash, 1)),
+      ...(await issueConfirmation(tx, hostId, hash, 1, pay)),
       needs_second_confirmation: cart.total > SECOND_CONFIRMATION_ABOVE,
       restaurant: { id: cart.restaurant.id, name: cart.restaurant.name },
       items: cart.lines.map(({ dish, quantity }) => ({
@@ -428,11 +433,12 @@ export async function previewGroup(groupId: string, hostId: string) {
       })),
       total: cart.total,
       split: group.split,
-      shares: billOf(group, host.name, members, lines)
+      shares: billOf(group, host.name, members, lines, payment.discount)
         .filter(({ share }) => share > 0)
         .map(({ id, name, share }) => ({ member_id: id, name, share })),
       eta_minutes: cart.etaMinutes,
       address,
+      ...(isChosen(pay) && { payment }),
     };
   });
 }

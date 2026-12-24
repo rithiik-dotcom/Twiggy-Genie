@@ -25,6 +25,12 @@ const when = new Intl.DateTimeFormat("en-IN", {
 const itemText = ({ items }: Order) =>
   items.map((item) => `${item.quantity} ${item.name}`).join(", ");
 
+/** What was paid, and the voucher that made it less. */
+const paidText = ({ total, payment }: Order) =>
+  payment?.voucher
+    ? `₹${payment.to_pay} (₹${payment.discount} off with ${payment.voucher})`
+    : `₹${total}`;
+
 /** What was missing or wrong, and the way to report it while that is possible. */
 function OrderProblems({ order }: { order: Order }) {
   const refund = order.problems.reduce((sum, problem) => sum + problem.refund, 0);
@@ -37,8 +43,8 @@ function OrderProblems({ order }: { order: Order }) {
           ₹{refund} refunded for{" "}
           {order.problems
             .map(({ dish_id, quantity }) => `${quantity} ${order.items.find((item) => item.dish_id === dish_id)?.name}`)
-            .join(", ")}{" "}
-          (demo, no real money)
+            .join(", ")}. It is in your{" "}
+          <Link href="/wallet" className="underline underline-offset-2">Twiggy Wallet</Link> (demo, no real money)
         </p>
       )}
       {order.can_report && reported < all && (
@@ -95,7 +101,7 @@ export function OrderList({ speed, isGuest }: { speed: number; isGuest: boolean 
           <DeliveryMap order={order} speed={speed} />
           <div className="mt-6 border-t border-line pt-4 leading-snug">
             <p className="font-bold">
-              {order.restaurant.name}, ₹{order.total}
+              {order.restaurant.name}, {paidText(order)}
             </p>
             <p className="mt-1">{itemText(order)}</p>
             <p className="mt-1 text-base text-muted">To {order.address}</p>
@@ -123,7 +129,8 @@ export function OrderList({ speed, isGuest }: { speed: number; isGuest: boolean 
                   <p className="text-base">{itemText(order)}</p>
                   <p className="text-base text-muted">
                     {order.status === "CANCELLED" ? "Cancelled" : "Delivered"}, ordered{" "}
-                    {when.format(new Date(order.timeline[0].at))}, ₹{order.total}
+                    {when.format(new Date(order.timeline[0].at))}, {paidText(order)}
+                    {order.status === "CANCELLED" && order.payment_method !== "cash" && ". The money is in your Twiggy Wallet"}
                   </p>
                   <OrderProblems order={order} />
                   {order.status === "DELIVERED" && <RateOrder order={order} />}
