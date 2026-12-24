@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DIETS, VEG_TYPES } from "@/domain/food";
+import { PROBLEMS } from "@/domain/order-problems";
 
 const rupees = z.number().int().describe("Rupees");
 const restaurantRef = z.object({ id: z.string(), name: z.string() });
@@ -140,12 +141,32 @@ export const historyOutput = z.object({
             can_order_now: z
               .boolean()
               .describe("False if the restaurant is closed or the dish no longer fits their food rules"),
+            refunded_quantity: z
+              .number()
+              .int()
+              .describe("How many were already reported as missing or wrong"),
           }),
         ),
         total: rupees,
       }),
     )
     .describe("The last 20 orders, newest first"),
+});
+
+export const problemOutput = z.object({
+  order_id: z.string(),
+  restaurant: restaurantRef,
+  items: z.array(
+    z.object({
+      dish_id: z.string(),
+      name: z.string(),
+      quantity: z.number().int(),
+      problem: z.enum(PROBLEMS),
+      refund: rupees,
+    }),
+  ),
+  refund: rupees.describe("The total refund. Tell the user this exact amount"),
+  note: z.string(),
 });
 
 export const orderOutput = z.object({

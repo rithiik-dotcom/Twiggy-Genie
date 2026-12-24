@@ -1,10 +1,13 @@
+import { Settings } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Addresses } from "@/components/addresses";
 import { Page } from "@/components/motion/page";
 import { nth, Words } from "@/components/motion/text";
 import { LogoutButton } from "@/components/logout-button";
 import { ProfileForm } from "@/components/profile-form";
+import { listAddresses } from "@/server/addresses";
 import { getPageProfile, getPageUser } from "@/server/page-user";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -16,6 +19,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
     getPageProfile(user.id),
     searchParams,
   ]);
+  const addresses = profile ? await listAddresses(user.id) : [];
   const isGuest = user.email === null;
   return (
     <Page>
@@ -34,8 +38,14 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
                   : "Three quick things, so every dish Genie finds is one you can eat."}
               </p>
             </div>
-            <LogoutButton label={isGuest ? "Leave the demo" : "Log out"} />
+            <div className="flex flex-wrap gap-2">
+              <Link href="/profile/account" className="button-secondary">
+                <Settings className="size-4" aria-hidden="true" /> Account settings
+              </Link>
+              <LogoutButton label={isGuest ? "Leave the demo" : "Log out"} />
+            </div>
           </div>
+          {profile && <Addresses addresses={addresses} />}
           <ProfileForm profile={profile} ask={typeof ask === "string" ? ask : ""} />
           {profile && (
             <section className="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">

@@ -6,8 +6,10 @@ import { isActive } from "@/domain/order-status";
 import { PAYMENT_NAMES } from "@/domain/payment";
 import { DishArt } from "./art/dish-art";
 import { Genie } from "./art/genie";
+import { Checkout, useCheckout } from "./checkout";
 import { nth } from "./motion/text";
 import { DeliveryMap } from "./delivery-map";
+import { OrderAgain } from "./order-again";
 import { CancelOrder, OrderProgress } from "./order-progress";
 import { RateOrder } from "./rate-order";
 import { useShop, type Order } from "./shop";
@@ -23,8 +25,37 @@ const when = new Intl.DateTimeFormat("en-IN", {
 const itemText = ({ items }: Order) =>
   items.map((item) => `${item.quantity} ${item.name}`).join(", ");
 
-export function OrderList({ speed }: { speed: number }) {
+/** What was missing or wrong, and the way to report it while that is possible. */
+function OrderProblems({ order }: { order: Order }) {
+  const refund = order.problems.reduce((sum, problem) => sum + problem.refund, 0);
+  const all = order.items.reduce((sum, { quantity }) => sum + quantity, 0);
+  const reported = order.problems.reduce((sum, { quantity }) => sum + quantity, 0);
+  return (
+    <>
+      {refund > 0 && (
+        <p className="mt-1 text-base font-semibold text-leaf">
+          ₹{refund} refunded for{" "}
+          {order.problems
+            .map(({ dish_id, quantity }) => `${quantity} ${order.items.find((item) => item.dish_id === dish_id)?.name}`)
+            .join(", ")}{" "}
+          (demo, no real money)
+        </p>
+      )}
+      {order.can_report && reported < all && (
+        <Link
+          href={withAsk("/chat", `Something was missing from my order from ${order.restaurant.name}: `)}
+          className="button-quiet"
+        >
+          Something missing or wrong?
+        </Link>
+      )}
+    </>
+  );
+}
+
+export function OrderList({ speed, isGuest }: { speed: number; isGuest: boolean }) {
   const { orders, failed, refresh } = useShop();
+  const checkout = useCheckout();
 
   if (!orders) {
     return failed ? (
@@ -80,6 +111,9 @@ export function OrderList({ speed }: { speed: number }) {
       {past.length > 0 && (
         <section className="mt-10">
           <h2 className="text-2xl">Earlier</h2>
+          {isGuest && (
+            <p className="mt-1 text-muted">The demo starts with three sample orders, so you can try everything here.</p>
+          )}
           <ul className="mt-2 divide-y divide-line">
             {past.map((order, i) => (
               <li key={order.order_id} style={nth(Math.min(i, 8) + 2)} className="rise-in group flex flex-wrap items-center gap-4 py-4 sm:flex-nowrap">
@@ -91,19 +125,16 @@ export function OrderList({ speed }: { speed: number }) {
                     {order.status === "CANCELLED" ? "Cancelled" : "Delivered"}, ordered{" "}
                     {when.format(new Date(order.timeline[0].at))}, ₹{order.total}
                   </p>
+                  <OrderProblems order={order} />
                   {order.status === "DELIVERED" && <RateOrder order={order} />}
                 </div>
-                <Link
-                  href={withAsk("/chat", `Order ${itemText(order)} from ${order.restaurant.name}`)}
-                  className="button-secondary shrink-0 max-sm:w-full"
-                >
-                  Order again
-                </Link>
+                <OrderAgain order={order} onReady={(leftOut) => void checkout.start(leftOut)} />
               </li>
             ))}
           </ul>
         </section>
       )}
+      <Checkout {...checkout} />
     </>
   );
 }

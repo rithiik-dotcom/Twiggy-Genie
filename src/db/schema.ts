@@ -12,7 +12,9 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { ADDRESS_LABELS } from "../domain/addresses";
 import { DIETS, VEG_TYPES } from "../domain/food";
+import { PROBLEMS } from "../domain/order-problems";
 import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "../domain/payment";
 
 export const dietEnum = pgEnum("diet", DIETS);
@@ -58,6 +60,22 @@ export const profiles = pgTable("profiles", {
     .notNull()
     .defaultNow(),
 });
+
+/** The places a user picks from. The profile holds a copy of the one in use. */
+export const savedAddresses = pgTable(
+  "saved_addresses",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    label: text("label", { enum: ADDRESS_LABELS }).notNull(),
+    address: text("address").notNull(),
+    city: text("city").notNull(),
+    lat: doublePrecision("lat").notNull(),
+    lng: doublePrecision("lng").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.label] })],
+);
 
 /** Browser sessions and MCP bearer tokens. Only a hash is stored. */
 export const authTokens = pgTable(
@@ -229,4 +247,24 @@ export const orderItems = pgTable(
     quantity: integer("quantity").notNull(),
   },
   (t) => [primaryKey({ columns: [t.orderId, t.dishId] })],
+);
+
+/** Missing or wrong dishes, each with its demo refund. */
+export const orderProblems = pgTable(
+  "order_problems",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    problem: text("problem", { enum: PROBLEMS }).notNull(),
+    quantity: integer("quantity").notNull(),
+    /** Rupees, worked out from what the dish cost in that order. */
+    refund: integer("refund").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("order_problems_order_idx").on(t.orderId)],
 );

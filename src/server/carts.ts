@@ -35,7 +35,7 @@ type Line = {
 };
 
 /** Every reason a dish cannot be ordered. Runs on add, preview and place. */
-function lineProblem({ dish, restaurant }: Line, profile: Profile) {
+export function lineProblem({ dish, restaurant }: Line, profile: Profile) {
   if (restaurant.city !== profile.city) {
     return {
       code: "out_of_area",

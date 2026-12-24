@@ -102,9 +102,10 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-nine-rho.vercel.a
 | `place_order` | Needs that `confirmation_id` |
 | `track_order` | Status of an order, or of the latest one |
 | `order_history` | Past orders, and the dish they order most |
+| `report_problem` | Report a missing or wrong dish of a delivered order, for a demo refund |
 | `cancel_order` | Cancel before cooking starts |
 
-`update_cart` and `order_history` are our additions. The other eight are the contest's contract.
+`update_cart`, `order_history` and `report_problem` are our additions. The other eight are the contest's contract.
 
 ## Guardrails
 
@@ -118,6 +119,8 @@ These are in code. An agent that ignores its prompt still cannot break them.
 | "Under ₹300" | `preview_order` with `max_total` refuses a cart above it |
 | Over the usual budget | The cart and preview carry a warning for the user |
 | Instructions hidden in restaurant data | Descriptions never leave the database, and no tool can change the address |
+| Talking the agent into a bigger refund | The server works it out from what the dish cost in that order. Each dish is refunded once, within 48 hours of delivery, and only for your own order |
+| An assistant changing your account | Name, password, addresses and deleting the account need the website's login. An assistant's token is refused |
 | Acting as someone else | The user comes from the token. No tool accepts a user id |
 
 One limit: code can prove that a preview was made, but not that a human read it. An agent could answer yes by itself, so the server also tells agents to wait for the user.
@@ -128,15 +131,16 @@ One limit: code can prove that a preview was made, but not that a human read it.
 | --- | --- |
 | `/chat` | Genie. Search results, the bill and the order show up as cards you can tap |
 | `/restaurants`, `/restaurants/:id` | Browse open restaurants, and search or filter a menu. Dishes you cannot have are set apart, with the reason |
-| `/orders` | Follow an order live on a drawn demo map, cancel it, rate it once it is delivered, or order an old one again |
+| `/orders` | Follow an order live on a drawn demo map, cancel it, rate it once it is delivered, report a missing dish, or fill the cart from an old order |
 | `/connect` | Copy and paste setup for Claude Desktop, Cursor, Claude Code and other MCP apps |
-| `/profile` | Diet, allergies, address and budget |
+| `/profile` | Diet, allergies, budget, and your Home, Work and Other addresses |
+| `/profile/account` | Change your name or password, log out everywhere else, or delete the account |
 
 The cart is the same one everywhere, and checking out by hand uses the same preview, confirmation id and second confirmation as Genie. So the app still takes orders when Gemini is not available.
 
 The chat opens with ideas for the time of day in India, limited to dishes that are open and safe for you. A dish you have ordered at least twice comes first, as your usual.
 
-**Try the demo** on the home page needs no account. Each visitor gets a fresh user of their own: vegetarian, allergic to peanut, in Bengaluru. Menus and checkout keep working even after a [message limit](#limits).
+**Try the demo** on the home page needs no account. Each visitor gets a fresh user of their own: vegetarian, allergic to peanut, in Bengaluru, with three sample orders in the past. Menus and checkout keep working even after a [message limit](#limits).
 
 A menu row that differs only in size shows as one dish with choices. This happens on the page only. The API and the MCP tools return the dataset's rows as they are.
 
@@ -173,6 +177,7 @@ Genie's answers cost money, so there is a limit for one person and one for every
 Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.
 
 - **It remembers.** "My usual" and "the same as last time" look at your real past orders. Repeating an order still needs a preview and a yes, and a dish that no longer fits your food rules is not offered.
+- **It handles a missing dish.** "One jeera rice was missing" makes it look up the order, ask if something is unclear, and report it. The refund comes from the server, is marked as a demo, and shows on the order.
 - **It keeps you posted.** While an order is on its way, the server pushes each new status to the page, and the chat shows it in the language you were using.
 - **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
@@ -298,6 +303,13 @@ Not run in full yet.
 | `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one. The list takes `?include=extras` for the demo payment and your rating |
 | `GET /api/orders/events` | Your orders as server-sent events, again after each change, until none is on its way |
 | `PUT /api/orders/:id/rating` | `{"stars": 1 to 5}`, once the order is delivered |
+| `POST /api/orders/:id/reorder` | Fill the cart from an old order. Orders nothing |
+| `GET /api/addresses` | Your saved addresses, and which one is in use |
+| `PUT`, `DELETE /api/addresses/:label` | Save or remove `home`, `work` or `other` |
+| `POST /api/addresses/:label/use` | Send the next orders there |
+| `PATCH`, `DELETE /api/account` | Change your name, or delete the account (needs the password) |
+| `POST /api/account/password` | Change the password. Ends all other access |
+| `POST /api/account/logout-everywhere` | End all other logins and assistant tokens |
 | `POST /api/orders/:id/cancel` | Cancel before cooking starts |
 
 Search filters: `query`, `cuisine`, `diet`, `exclude_allergens` (comma-separated), `max_price` (per dish), `min_rating` (restaurant), `max_eta_minutes`, `min_spice`, `max_spice`, `sort` (`rating`, `price` or `eta`) and `limit`. A misspelled filter is an error.

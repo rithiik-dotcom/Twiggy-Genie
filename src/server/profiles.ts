@@ -3,9 +3,10 @@ import type { z } from "zod";
 import { getDb, type Db } from "@/db/client";
 import { profiles, users } from "@/db/schema";
 import { CITY_CENTRES } from "@/domain/geo";
-import type { evalProfileInput, profileInput } from "@/domain/profile";
+import type { evalProfileInput } from "@/domain/profile";
 import { issueToken } from "./auth";
 import { HttpError } from "./http";
+import { addSampleOrders } from "./sample-orders";
 
 export type Profile = Omit<typeof profiles.$inferSelect, "userId" | "updatedAt">;
 
@@ -19,7 +20,7 @@ const DEMO_PROFILE = {
   ...CITY_CENTRES.Bengaluru,
 } satisfies NewProfile;
 
-const profileColumns = {
+export const profileColumns = {
   diet: profiles.diet,
   allergens: profiles.allergens,
   budget: profiles.budget,
@@ -53,21 +54,6 @@ export async function requireProfile(userId: string, db: Db = getDb()) {
   return profile;
 }
 
-export async function saveProfile(
-  userId: string,
-  input: z.output<typeof profileInput>,
-): Promise<Profile> {
-  const [profile] = await getDb()
-    .insert(profiles)
-    .values({ userId, ...input })
-    .onConflictDoUpdate({
-      target: profiles.userId,
-      set: { ...input, updatedAt: new Date() },
-    })
-    .returning(profileColumns);
-  return profile;
-}
-
 type NewProfile = z.output<typeof evalProfileInput>["profile"];
 
 /** A fresh, isolated user that nobody can log in to later. */
@@ -89,5 +75,9 @@ export async function createEvalUser(profile: NewProfile) {
 
 /** For one visitor who pressed "Try the demo". The caller starts a session. */
 export async function createDemoUser() {
-  return getDb().transaction((tx) => insertTestUser(tx, "Guest", DEMO_PROFILE));
+  return getDb().transaction(async (tx) => {
+    const userId = await insertTestUser(tx, "Guest", DEMO_PROFILE);
+    await addSampleOrders(tx, userId, DEMO_PROFILE.address);
+    return userId;
+  });
 }

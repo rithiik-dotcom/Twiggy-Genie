@@ -2,6 +2,7 @@ import { and, count, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { loginFailures, users } from "@/db/schema";
+import { endAllAccess, type AuthUser } from "./auth";
 import { HttpError } from "./http";
 import { hashPassword, verifyPassword } from "./password";
 
@@ -10,15 +11,24 @@ const FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
 const email = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
-export const signupInput = z.object({
-  name: z.string().trim().min(1).max(80),
-  email,
-  password: z.string().min(8).max(128),
+const newPassword = z.string().min(8).max(128);
+const currentPassword = z.string().max(128);
+
+export const nameInput = z.object({ name: z.string().trim().min(1).max(80) });
+
+export const signupInput = nameInput.extend({ email, password: newPassword });
+
+export const changePasswordInput = z.object({
+  current_password: currentPassword,
+  new_password: newPassword,
 });
+
+/** Guests have no password, so there is nothing to ask them for. */
+export const deleteAccountInput = z.object({ password: currentPassword.default("") });
 
 export const loginInput = z.object({
   email,
-  password: z.string().max(128),
+  password: currentPassword,
 });
 
 export async function createAccount(input: z.output<typeof signupInput>) {
@@ -66,4 +76,47 @@ export async function checkLogin(input: z.output<typeof loginInput>) {
 
   await db.delete(loginFailures).where(eq(loginFailures.email, input.email));
   return { id: user.id, name: user.name, email: user.email };
+}
+
+/** Asks again for the password, with the same lockout as logging in. */
+async function confirmPassword({ email }: AuthUser, password: string) {
+  if (email === null) return;
+  try {
+    await checkLogin({ email, password });
+  } catch (error) {
+    if (error instanceof HttpError && error.code === "bad_login") {
+      throw new HttpError(403, "wrong_password", "That is not your current password");
+    }
+    throw error;
+  }
+}
+
+export async function renameUser(userId: string, { name }: z.output<typeof nameInput>) {
+  await getDb().update(users).set({ name }).where(eq(users.id, userId));
+  return { name };
+}
+
+/** Whoever knew the old password loses access everywhere. */
+export async function changePassword(
+  user: AuthUser,
+  input: z.output<typeof changePasswordInput>,
+) {
+  if (user.email === null) {
+    throw new HttpError(409, "no_password", "The demo has no password");
+  }
+  await confirmPassword(user, input.current_password);
+  const passwordHash = await hashPassword(input.new_password);
+  await getDb().transaction(async (tx) => {
+    await tx.update(users).set({ passwordHash }).where(eq(users.id, user.id));
+    await endAllAccess(user.id, tx);
+  });
+}
+
+/** The profile, addresses, cart, orders and tokens go with the user's row. */
+export async function deleteAccount(
+  user: AuthUser,
+  { password }: z.output<typeof deleteAccountInput>,
+) {
+  await confirmPassword(user, password);
+  await getDb().delete(users).where(eq(users.id, user.id));
 }

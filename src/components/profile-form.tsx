@@ -7,6 +7,7 @@ import { withAsk } from "@/domain/ask";
 import { ALLERGENS, DIETS, type Diet } from "@/domain/food";
 import { CITIES, type Point } from "@/domain/geo";
 import type { Profile } from "@/server/profiles";
+import { locate } from "./addresses";
 import { call } from "./api";
 import { DishArt } from "./art/dish-art";
 import { allergenName } from "./food-marks";
@@ -23,23 +24,9 @@ const DIET_CHOICES: Record<Diet, { label: string; hint: string; dish: string }> 
 export function ProfileForm({ profile, ask }: { profile: Profile | null; ask: string }) {
   const router = useRouter();
   const { refresh } = useShop();
-  const [point, setPoint] = useState<Point | null>(profile);
+  const [point, setPoint] = useState<Point | null>(null);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-
-  function locate() {
-    if (!("geolocation" in navigator)) {
-      setStatus({ ok: false, text: "This browser cannot share your location" });
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setPoint({ lat: coords.latitude, lng: coords.longitude });
-        setStatus({ ok: true, text: "Location added. Save to keep it" });
-      },
-      () => setStatus({ ok: false, text: "Could not get your location" }),
-    );
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,10 +36,11 @@ export function ProfileForm({ profile, ask }: { profile: Profile | null; ask: st
     const { error } = await call("PUT", "/api/profile", {
       diet: form.get("diet"),
       allergens: form.getAll("allergens"),
-      city: form.get("city"),
-      address: form.get("address"),
       budget: budget ? Number(budget) : null,
-      ...(point && { lat: point.lat, lng: point.lng }),
+      // Later changes to the address are made in the list of addresses.
+      ...(profile
+        ? { city: profile.city, address: profile.address, lat: profile.lat, lng: profile.lng }
+        : { city: form.get("city"), address: form.get("address"), ...point }),
     });
     setBusy(false);
     setStatus({ ok: !error, text: error?.message ?? "Saved" });
@@ -108,27 +96,37 @@ export function ProfileForm({ profile, ask }: { profile: Profile | null; ask: st
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend className="text-xl font-bold">Where should it go?</legend>
-        <div className="mt-3 grid gap-4 sm:grid-cols-[13rem_1fr]">
-          <label className="block font-semibold">
-            City
-            <select className="field" name="city" defaultValue={profile?.city ?? ""} onChange={() => setPoint(null)} required>
-              <option value="" disabled>Choose</option>
-              {CITIES.map((city) => (
-                <option key={city}>{city}</option>
-              ))}
-            </select>
-          </label>
-          <label className="block font-semibold">
-            Address
-            <input className="field" name="address" autoComplete="street-address" defaultValue={profile?.address} minLength={5} maxLength={300} required />
-          </label>
-        </div>
-        <button type="button" className="button-quiet mt-1" onClick={locate}>
-          <LocateFixed className="size-4" aria-hidden="true" /> Use my location for better delivery times
-        </button>
-      </fieldset>
+      {!profile && (
+        <fieldset>
+          <legend className="text-xl font-bold">Where should it go?</legend>
+          <div className="mt-3 grid gap-4 sm:grid-cols-[13rem_1fr]">
+            <label className="block font-semibold">
+              City
+              <select className="field" name="city" defaultValue="" onChange={() => setPoint(null)} required>
+                <option value="" disabled>Choose</option>
+                {CITIES.map((city) => (
+                  <option key={city}>{city}</option>
+                ))}
+              </select>
+            </label>
+            <label className="block font-semibold">
+              Address
+              <input className="field" name="address" autoComplete="street-address" minLength={5} maxLength={300} required />
+            </label>
+          </div>
+          <button type="button" className="button-quiet mt-1" onClick={() =>
+              locate(
+                (found) => {
+                  setPoint(found);
+                  setStatus({ ok: true, text: "Location added. Save to keep it" });
+                },
+                (text) => setStatus({ ok: false, text }),
+              )
+            }>
+            <LocateFixed className="size-4" aria-hidden="true" /> Use my location for better delivery times
+          </button>
+        </fieldset>
+      )}
 
       <label className="block text-xl font-bold">
         Usual budget for one order

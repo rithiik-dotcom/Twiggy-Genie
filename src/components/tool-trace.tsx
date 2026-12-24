@@ -6,6 +6,7 @@ import type {
   menuOutput,
   orderOutput,
   previewOutput,
+  problemOutput,
   searchOutput,
 } from "@/mcp/schemas";
 
@@ -19,6 +20,7 @@ const LABELS: Record<string, [running: string, done: string]> = {
   place_order: ["Placing the order", "Placed the order"],
   track_order: ["Checking the order", "Checked the order"],
   order_history: ["Looking at past orders", "Looked at past orders"],
+  report_problem: ["Checking what went wrong", "Reported the problem"],
   cancel_order: ["Cancelling the order", "Cancelled the order"],
 };
 
@@ -30,6 +32,7 @@ export type ToolOutputs = {
   place_order: z.infer<typeof orderOutput>;
   track_order: z.infer<typeof orderOutput>;
   cancel_order: z.infer<typeof orderOutput>;
+  report_problem: z.infer<typeof problemOutput>;
 };
 
 type ToolResult = {
@@ -38,6 +41,7 @@ type ToolResult = {
   restaurant?: { name: string } | null;
   total?: number;
   status?: string;
+  refund?: number;
 };
 
 export const isTool = (part: { type: string }): part is DynamicToolUIPart =>
@@ -76,6 +80,7 @@ function summary(result: ToolResult) {
   return [
     result.restaurant?.name,
     result.total !== undefined && `₹${result.total}`,
+    result.refund !== undefined && `₹${result.refund} demo refund`,
     result.status?.toLowerCase().replaceAll("_", " "),
   ]
     .filter(Boolean)

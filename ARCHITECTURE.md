@@ -85,6 +85,8 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | Tables | Notes |
 | --- | --- |
 | `users`, `profiles` | No profile row means that we do not know the diet, and we never assume one |
+| `saved_addresses` | Home, Work and Other. The profile holds a copy of the one in use, and every order check reads that copy |
+| `order_problems` | Missing or wrong dishes with their demo refund. The total can never be more than the order |
 | `auth_tokens`, `login_failures` | Only token hashes are stored. Browser and MCP tokens are separate kinds |
 | `restaurants`, `dishes` | The contest dataset. Every deploy imports it again |
 | `cart_items` | One cart per user, from one restaurant |
@@ -97,7 +99,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 ## Who are you, and what may you do
 
 - **Authentication** is who you are. The website uses a session cookie that scripts cannot read, and assistants use a bearer token. Both are random, and only their hashes are stored.
-- **Authorization** is what you may do. Every query for a cart, order or confirmation includes the user id from the token, so another user's order looks like one that does not exist. The two kinds of token are kept apart: a web page cannot use your cookie on `/mcp`.
+- **Authorization** is what you may do. Every query for a cart, order or confirmation includes the user id from the token, so another user's order looks like one that does not exist. The two kinds of token are kept apart: a web page cannot use your cookie on `/mcp`, and an assistant's token cannot change your password or addresses, or delete the account.
 - **Limits** stop one user, or many together, from running up the model's bill (`src/server/limits.ts`). Each use is saved before it is counted, so requests sent at the same moment cannot slip past.
 
 ## Main choices

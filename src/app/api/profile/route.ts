@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { profileInput } from "@/domain/profile";
+import { saveProfile } from "@/server/addresses";
 import { requireUser } from "@/server/auth";
 import { readJson, route } from "@/server/http";
-import { getProfile, saveProfile } from "@/server/profiles";
+import { getProfile } from "@/server/profiles";
 
 export const GET = route(async (request) => {
   const user = await requireUser(request);

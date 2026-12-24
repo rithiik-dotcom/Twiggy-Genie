@@ -2,7 +2,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type Db } from "@/db/client";
-import { confirmations, orderItems, orders, restaurants } from "@/db/schema";
+import { confirmations, orderItems, orderProblems, orders, restaurants } from "@/db/schema";
+import { canReport } from "@/domain/order-problems";
 import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "@/domain/payment";
 import { orderProgress } from "@/domain/order-status";
 import {
@@ -276,10 +277,26 @@ async function findOrders(db: Db, userId: string, orderId?: string) {
 
 export const listOrders = (userId: string) => findOrders(getDb(), userId);
 
+/** The dishes reported as missing or wrong, for all of a user's orders. */
+export const listProblems = (userId: string) =>
+  getDb()
+    .select({
+      order_id: orderProblems.orderId,
+      dish_id: orderProblems.dishId,
+      problem: orderProblems.problem,
+      quantity: orderProblems.quantity,
+      refund: orderProblems.refund,
+    })
+    .from(orderProblems)
+    .innerJoin(orders, eq(orders.id, orderProblems.orderId))
+    .where(eq(orders.userId, userId))
+    .orderBy(asc(orderProblems.id));
+
 /** The same list, with what only the web page shows. */
 export async function listOrdersForPage(userId: string) {
-  const [list, extras] = await Promise.all([
+  const [list, problems, extras] = await Promise.all([
     listOrders(userId),
+    listProblems(userId),
     getDb()
       .select({ id: orders.id, payment: orders.paymentMethod, rating: orders.rating })
       .from(orders)
@@ -292,6 +309,8 @@ export async function listOrdersForPage(userId: string) {
       ...order,
       payment_method: extra?.payment ?? DEFAULT_PAYMENT,
       your_rating: extra?.rating ?? null,
+      can_report: canReport(order),
+      problems: problems.filter(({ order_id }) => order_id === order.order_id),
     };
   });
 }

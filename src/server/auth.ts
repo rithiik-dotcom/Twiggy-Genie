@@ -92,6 +92,21 @@ export async function requireUser(request: NextRequest): Promise<AuthUser> {
   return user;
 }
 
+/**
+ * Only the person in the browser, for changes to the account itself. The token
+ * of an AI assistant can order food, but it can never do these.
+ */
+export async function requireSession(request: NextRequest): Promise<AuthUser> {
+  if (request.headers.has("authorization")) {
+    throw new HttpError(403, "login_required", "Only you can do this, from the website");
+  }
+  return requireUser(request);
+}
+
+/** Logs out every browser and disconnects every assistant. */
+export const endAllAccess = (userId: string, db: Db = getDb()) =>
+  db.delete(authTokens).where(eq(authTokens.userId, userId));
+
 export async function startSession(response: NextResponse, userId: string) {
   const { token, expiresAt } = await issueToken(getDb(), userId, "session");
   response.cookies.set(SESSION_COOKIE, token, {

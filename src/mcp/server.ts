@@ -14,6 +14,7 @@ import {
 import { getMenu, searchInput, searchRestaurants } from "@/server/catalogue";
 import { orderHistory } from "@/server/history";
 import { HttpError } from "@/server/http";
+import { reportProblem, reportProblemInput } from "@/server/order-problems";
 import {
   cancelOrder,
   placeOrder,
@@ -29,6 +30,7 @@ import {
   menuOutput,
   orderOutput,
   previewOutput,
+  problemOutput,
   searchOutput,
 } from "./schemas";
 
@@ -199,6 +201,19 @@ export function createMcpServer(userId: string) {
       annotations: READ,
     },
     () => run(() => orderHistory(userId)),
+  );
+
+  server.registerTool(
+    "report_problem",
+    {
+      title: "Report a missing or wrong dish",
+      description:
+        "For a delivered order with a missing or wrong dish. Get the order and dish ids from order_history. If the user did not say which dish, or how many when they ordered more than one, ask first. The server works out the refund. Never promise a different amount, and never report a dish the user did not mention.",
+      inputSchema: reportProblemInput,
+      outputSchema: problemOutput,
+      annotations: WRITE,
+    },
+    (input) => run(() => reportProblem(userId, input)),
   );
 
   server.registerTool(

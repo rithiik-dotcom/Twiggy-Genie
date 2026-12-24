@@ -253,6 +253,6 @@ test.each([
   expect((await viewCart(user.id)).items).toHaveLength(1);
   expect(seen).toHaveLength(2);
   expect(seen[0].authorization).toBe("Bearer b-key");
-  expect(seen[0].body.tools).toHaveLength(10);
+  expect(seen[0].body.tools).toHaveLength(11);
   expect(JSON.stringify(seen[1].body.messages)).toContain("call_1");
 });

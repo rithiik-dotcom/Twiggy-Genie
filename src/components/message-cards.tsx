@@ -105,6 +105,31 @@ function OrderCard({ order }: { order: ToolOutputs["place_order"] }) {
   );
 }
 
+function RefundCard({ restaurant, items, refund }: ToolOutputs["report_problem"]) {
+  return (
+    <div className="card rise-in max-w-md overflow-hidden">
+      <p className="bg-leaf-soft px-4 pt-3 pb-2 font-bold text-leaf">Refund from {restaurant.name}</p>
+      <div className="p-4">
+        <ul className="space-y-1.5 text-base">
+          {items.map((item) => (
+            <li key={`${item.dish_id}-${item.problem}`} className="flex justify-between gap-4">
+              <span>
+                {item.quantity} × {item.name}, {item.problem === "missing" ? "missing" : "wrong dish"}
+              </span>
+              <span className="tabular-nums">₹{item.refund}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 flex justify-between border-t border-dashed border-ink/25 pt-3 text-lg font-bold">
+          <span>Refund</span>
+          <span className="tabular-nums">₹{refund}</span>
+        </p>
+        <p className="mt-1 text-base text-muted">This is a demo. No real money moves.</p>
+      </div>
+    </div>
+  );
+}
+
 /** Shows the last useful result of a reply as something to look at and tap. */
 export function MessageCards({ calls, reply }: { calls: DynamicToolUIPart[]; reply: string }) {
   const last = calls.at(-1);
@@ -122,6 +147,9 @@ export function MessageCards({ calls, reply }: { calls: DynamicToolUIPart[]; rep
   }
   const order = outputOf(last, "place_order", "track_order", "cancel_order");
   if (order) return <OrderCard order={order} />;
+
+  const report = outputOf(last, "report_problem");
+  if (report) return <RefundCard {...report} />;
 
   const search = outputOf(last, "search_restaurants");
   const menu = outputOf(last, "get_menu");
