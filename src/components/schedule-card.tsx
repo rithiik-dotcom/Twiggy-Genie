@@ -1,4 +1,4 @@
-import { CalendarClock, MapPin } from "lucide-react";
+import { Bike, CalendarClock, MapPin } from "lucide-react";
 import type { ToolOutputs } from "./tool-trace";
 
 /** What the user says yes to: dishes, days, time window, address and highest price. */
@@ -9,9 +9,10 @@ export function SchedulePlan({
   max_total,
   address,
   restaurant,
+  arrives,
 }: Pick<
   ToolOutputs["preview_schedule"],
-  "when" | "items" | "total_today" | "max_total" | "address" | "restaurant"
+  "when" | "items" | "total_today" | "max_total" | "address" | "restaurant" | "arrives"
 >) {
   return (
     <div className="space-y-2 text-base">
@@ -36,6 +37,9 @@ export function SchedulePlan({
       <p className="flex justify-between text-muted">
         <span>Never order above</span>
         <span className="tabular-nums">₹{max_total}</span>
+      </p>
+      <p className="flex items-start gap-2 text-muted">
+        <Bike className="mt-1 size-4 shrink-0" aria-hidden="true" /> {arrives}
       </p>
       <p className="flex items-start gap-2 text-muted">
         <MapPin className="mt-1 size-4 shrink-0" aria-hidden="true" /> {address}

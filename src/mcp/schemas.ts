@@ -185,6 +185,7 @@ const plan = z.object({
   restaurant: restaurantRef,
   items: planItems,
   total_today: rupees,
+  arrives: z.string().describe("Tell the user this. The food does not arrive at the planned time"),
   max_total: rupees.describe("Above this, nothing is ordered that day"),
   address: z.string(),
 });

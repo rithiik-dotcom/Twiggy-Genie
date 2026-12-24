@@ -89,6 +89,7 @@ async function describe(db: Db, plans: Schedule[]) {
   ]);
   return plans.map((plan) => {
     const mine = lines.filter(({ scheduleId }) => scheduleId === plan.id);
+    const today = summarise(mine, plan);
     return {
       schedule_id: plan.id,
       status: plan.status,
@@ -102,7 +103,9 @@ async function describe(db: Db, plans: Schedule[]) {
         price: dish.price,
         quantity,
       })),
-      total_today: summarise(mine, plan).total,
+      total_today: today.total,
+      // Said outright, or a model promises the food at the time of the order.
+      arrives: `Arrives about ${today.etaMinutes} minutes after it is ordered`,
       max_total: plan.maxTotal,
       address: `${plan.address}, ${plan.city}`,
       recent_runs: runs
@@ -194,6 +197,7 @@ export async function previewSchedule(
       restaurant: plan.restaurant,
       items: plan.items,
       total_today: plan.total_today,
+      arrives: plan.arrives,
       max_total: plan.max_total,
       address: plan.address,
     };
