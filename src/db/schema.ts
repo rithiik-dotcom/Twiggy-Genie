@@ -19,6 +19,7 @@ import { PROBLEMS } from "../domain/order-problems";
 import { DAY_KEYS } from "../domain/schedule";
 import { SPLITS } from "../domain/split";
 import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "../domain/payment";
+import { WALLET_KINDS } from "../domain/wallet";
 
 export const dietEnum = pgEnum("diet", DIETS);
 export const vegTypeEnum = pgEnum("veg_type", VEG_TYPES);
@@ -197,6 +198,9 @@ export const confirmations = pgTable(
     cartHash: text("cart_hash").notNull(),
     /** 2 when a large order has been shown to the user a second time. */
     step: integer("step").notNull().default(1),
+    /** What the user chose at the preview, so the yes covers it. */
+    paymentMethod: text("payment_method", { enum: PAYMENT_METHODS }),
+    voucher: text("voucher"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true }),
     createdAt: createdAt(),
@@ -232,6 +236,9 @@ export const orders = pgTable(
     paymentMethod: text("payment_method", { enum: PAYMENT_METHODS })
       .notNull()
       .default(DEFAULT_PAYMENT),
+    voucher: text("voucher"),
+    /** Rupees off. `total` stays the full price of the food. */
+    discount: integer("discount").notNull().default(0),
     /** The user's own stars. Restaurant ratings come from the dataset only. */
     rating: integer("rating"),
   },
@@ -399,4 +406,22 @@ export const groupItems = pgTable(
   (t) => [
     unique("group_items_person_dish").on(t.groupId, t.memberId, t.dishId).nullsNotDistinct(),
   ],
+);
+
+/** Every change of a demo wallet. The balance is the sum, so it cannot drift. */
+export const walletEntries = pgTable(
+  "wallet_entries",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: WALLET_KINDS }).notNull(),
+    /** Rupees. Negative when money goes out. */
+    amount: integer("amount").notNull(),
+    orderId: text("order_id").references(() => orders.id, { onDelete: "cascade" }),
+    note: text("note").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("wallet_entries_user_idx").on(t.userId)],
 );

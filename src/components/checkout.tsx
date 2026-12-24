@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { previewOrder } from "@/server/orders";
-import { DEFAULT_PAYMENT, type PaymentMethod } from "@/domain/payment";
 import { ADDRESS_NAMES, type AddressLabel } from "@/domain/addresses";
 import { ADDRESS_ICONS, type SavedAddress } from "./addresses";
 import { call } from "./api";
@@ -13,7 +12,7 @@ import { Bill } from "./bill";
 import { Genie } from "./art/genie";
 import { Dialog } from "./dialog";
 import { nth } from "./motion/text";
-import { PaymentChoice } from "./payment-choice";
+import { FIRST_CHOICE, PaymentChoice, type PayChoice } from "./payment-choice";
 import { ScheduleForm } from "./schedule-form";
 import { useShop, type Order } from "./shop";
 
@@ -34,7 +33,9 @@ export function useCheckout() {
   const router = useRouter();
   const { refresh } = useShop();
   const [step, setStep] = useState<Step | null>(null);
-  const [payment, setPayment] = useState<PaymentMethod>(DEFAULT_PAYMENT);
+  const [choice, setChoice] = useState<PayChoice>(FIRST_CHOICE);
+  /** Why another way to pay or a voucher did not work. */
+  const [payProblem, setPayProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** Dishes of an old order that could not come along. */
   const [leftOut, setLeftOut] = useState<string[]>([]);
@@ -48,11 +49,14 @@ export function useCheckout() {
     await check();
   }
 
-  async function check() {
+  /** Every check starts without a voucher, so an old one cannot stop it. */
+  async function check(pay = FIRST_CHOICE) {
     const mine = ++attempt.current;
+    setChoice(pay);
+    setPayProblem(null);
     setStep({ name: "checking" });
     const [{ data, error }, saved] = await Promise.all([
-      call<Preview>("POST", "/api/orders/preview", {}),
+      call<Preview>("POST", "/api/orders/preview", pay),
       call<{ addresses: SavedAddress[] }>("GET", "/api/addresses"),
     ]);
     if (mine !== attempt.current) return;
@@ -63,6 +67,19 @@ export function useCheckout() {
     );
   }
 
+  /** The bill stays open and gets the new price. After a refusal the old one still counts. */
+  async function pay(wanted: PayChoice) {
+    const mine = attempt.current;
+    setBusy(true);
+    const { data, error } = await call<Preview>("POST", "/api/orders/preview", wanted);
+    setBusy(false);
+    if (mine !== attempt.current) return;
+    setPayProblem(error?.message ?? null);
+    if (!data) return;
+    setChoice(wanted);
+    setStep((now) => now?.name === "review" ? { ...now, preview: data, id: data.confirmation_id } : now);
+  }
+
   /** The old preview was for the old address, so the order is checked again. */
   async function deliverTo(label: AddressLabel) {
     const mine = ++attempt.current;
@@ -71,7 +88,7 @@ export function useCheckout() {
     if (mine !== attempt.current) return;
     if (error) return setStep({ name: "stopped", message: error.message });
     router.refresh();
-    await check();
+    await check(choice);
   }
 
   async function place(preview: Preview, id: string) {
@@ -79,7 +96,6 @@ export function useCheckout() {
     setBusy(true);
     const { error } = await call<Order>("POST", "/api/orders", {
       confirmation_id: id,
-      payment_method: payment,
     });
     await refresh();
     setBusy(false);
@@ -110,7 +126,7 @@ export function useCheckout() {
     setStep(null);
   }
 
-  return { step, busy, leftOut, payment, setPayment, start, check, deliverTo, place, schedule, close };
+  return { step, busy, leftOut, choice, payProblem, pay, start, check, deliverTo, place, schedule, close };
 }
 
 /** Thrown up in a fan. Fixed numbers, so it looks the same every time. */
@@ -124,8 +140,9 @@ export function Checkout({
   step,
   busy,
   leftOut,
-  payment,
-  setPayment,
+  choice,
+  payProblem,
+  pay,
   check,
   deliverTo,
   place,
@@ -195,9 +212,10 @@ export function Checkout({
     );
   }
   const { preview, id } = step;
+  const toPay = preview.payment?.to_pay ?? preview.total;
   if (step.name === "second-yes") {
     return (
-      <Dialog title={`Spend ₹${preview.total}?`} onClose={close}>
+      <Dialog title={`Spend ₹${toPay}?`} onClose={close}>
         <p className="text-muted">
           Nothing is ordered yet. Orders above ₹2,000 need a second yes, so a
           slip of the thumb cannot place one.
@@ -266,9 +284,9 @@ export function Checkout({
           <CalendarClock className="size-4" aria-hidden="true" /> Order later or every day
         </button>
       )}
-      <PaymentChoice payment={payment} setPayment={setPayment} />
+      <PaymentChoice choice={choice} total={preview.total} busy={busy} problem={payProblem} onChange={(wanted) => void pay(wanted)} />
       <button type="button" className={`button sticky bottom-4 mt-6 w-full shadow-card ${busy ? "shimmer" : ""}`} disabled={busy} onClick={() => place(preview, id)}>
-        {busy ? "Placing your order…" : `Place order, ₹${preview.total}`}
+        {busy ? "Placing your order…" : `Place order, ₹${toPay}`}
       </button>
     </Dialog>
   );

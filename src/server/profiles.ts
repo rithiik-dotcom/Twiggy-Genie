@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb, type Db } from "@/db/client";
-import { profiles, users } from "@/db/schema";
+import { profiles, users, walletEntries } from "@/db/schema";
 import { CITY_CENTRES } from "@/domain/geo";
 import type { evalProfileInput } from "@/domain/profile";
 import { issueToken } from "./auth";
@@ -78,6 +78,7 @@ export async function createDemoUser() {
   return getDb().transaction(async (tx) => {
     const userId = await insertTestUser(tx, "Guest", DEMO_PROFILE);
     await addSampleOrders(tx, userId, DEMO_PROFILE.address);
+    await tx.insert(walletEntries).values({ userId, kind: "added", amount: 1000, note: "Welcome gift, demo money" });
     return userId;
   });
 }

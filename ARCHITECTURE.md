@@ -56,6 +56,15 @@ Friends fill one order from a shared link (`src/server/groups.ts`). It does not 
 - **The same confirmation code places it.** `placeConfirmed` in `src/server/orders.ts` is shared by normal and group orders. The hash also covers the group and who wants what, so any change after the preview cancels the yes, and an id for a cart never works for a group.
 - **The page asks for news every 4 seconds.** That is simpler than a live connection for a list that lasts a few minutes.
 
+## Wallet and vouchers
+
+The wallet holds demo money (`src/server/wallet.ts`).
+
+- **The balance is not stored.** Each change is a row in `wallet_entries`, and the balance is their sum, so the two can never disagree. A payment is written in the same transaction as its order, with the user locked, so two orders cannot spend the same money.
+- **The yes covers the payment.** The confirmation saves the voucher and the way to pay from the preview. `priceOrder` runs for the preview and again when placing, so a voucher used in between is refused.
+- **`total` stays the full price.** The discount is its own column. Every limit looks at `total`, so no voucher can get an order past one.
+- **Vouchers are code, not data.** The server knows the list and works out the discount. The model can only pass a code.
+
 ## How Genie decides to ask or act
 
 The rule is in the prompt (`src/genie/agent.ts`), because judging what somebody means is what the model is good at:
@@ -104,7 +113,8 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | --- | --- |
 | `users`, `profiles` | No profile row means that we do not know the diet, and we never assume one |
 | `saved_addresses` | Home, Work and Other. The profile holds a copy of the one in use, and every order check reads that copy |
-| `order_problems` | Missing or wrong dishes with their demo refund. The total can never be more than the order |
+| `order_problems` | Missing or wrong dishes with their demo refund. The total can never be more than what was paid |
+| `wallet_entries` | Every change of a demo wallet. The sum is the balance |
 | `auth_tokens`, `login_failures` | Only token hashes are stored. Browser and MCP tokens are separate kinds |
 | `restaurants`, `dishes` | The contest dataset. Every deploy imports it again |
 | `cart_items` | One cart per user, from one restaurant |
@@ -112,7 +122,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | `confirmations` | What the user was shown, as a hash |
 | `group_orders`, `group_members`, `group_items` | Shared orders, deleted after a day. The food rules of friends are stored here only |
 | `schedules`, `schedule_items`, `schedule_runs` | Planned orders with the approved address and highest price, and the result of each planned moment |
-| `orders`, `order_items` | Names and prices are copied, so later menu changes do not alter old orders. The demo payment choice and the user's own stars are on the order too, and only the web page reads them |
+| `orders`, `order_items` | Names and prices are copied, so later menu changes do not alter old orders. The way to pay, the voucher and the user's own stars are on the order too |
 
 **Order status is not stored.** It is calculated from the time the order was placed, the cooking time and the travel time. Serverless apps have no process that keeps running, so a background job could stop and leave an order stuck. A calculation cannot.
 
@@ -146,4 +156,4 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 - When every model fails, the chat shows an error. The API and the MCP server keep working, because they use no model.
 - Only Gemini can write down a voice recording, so that has no backup. Browsers with their own speech recognition do not need it.
 - Travel time is a straight line at 25 km/h, not a real route.
-- Payment, fees and taxes are not modelled.
+- Payment is a demo: only the wallet keeps a balance, and it holds no real money. Fees and taxes are not modelled.

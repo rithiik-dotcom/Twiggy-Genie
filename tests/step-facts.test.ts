@@ -54,7 +54,12 @@ test("every tool explains itself in plain words", async () => {
   vi.setSystemTime(new Date("2026-12-24T12:00:00Z"));
   await step("order_history");
   const report = await step("report_problem", { order_id, items: [{ dish_id: "D0001", quantity: 1, problem: "missing" }] });
-  expect(report.text).toContain("Refund | ₹343, demo only");
+  expect(report.text).toContain("Refund | ₹343 to your Twiggy Wallet, demo only");
+
+  expect((await step("view_wallet")).text).toContain("Balance | ₹343, demo only\nRefunds | ₹343: 1 × ");
+  await step("add_to_cart", { dish_id: "D0001" });
+  const saving = await step("preview_order", { voucher: "WELCOME50", payment_method: "wallet" });
+  expect(saving.text).toContain("Voucher | WELCOME50, ₹50 off\nTo pay | ₹293, Twiggy Wallet, demo only");
 
   const { tools } = await (await newClient(token)).listTools();
   expect([...seen].sort()).toEqual(tools.map(({ name }) => name).sort());

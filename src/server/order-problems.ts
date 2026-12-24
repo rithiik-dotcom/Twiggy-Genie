@@ -6,6 +6,7 @@ import { canReport, PROBLEMS, REPORT_WITHIN_HOURS } from "@/domain/order-problem
 import { lockUser } from "./carts";
 import { HttpError } from "./http";
 import { trackOrder } from "./orders";
+import { addWalletEntry } from "./wallet";
 
 export const reportProblemInput = z.object({
   order_id: z.string().max(100),
@@ -22,8 +23,8 @@ export const reportProblemInput = z.object({
 });
 
 /**
- * Records missing or wrong dishes and refunds them. The refund is always what
- * those dishes cost in that order, and each one is refunded once, so nobody can
+ * Records missing or wrong dishes and refunds them into the demo wallet. The
+ * refund is always what was paid for those dishes in that order, and each one is refunded once, so nobody can
  * talk an assistant into giving more. No real money moves.
  */
 export async function reportProblem(
@@ -49,6 +50,8 @@ export async function reportProblem(
       .select()
       .from(orderProblems)
       .where(eq(orderProblems.orderId, order.order_id));
+    // With a voucher they paid less, so each dish gives back its part of that.
+    const paid = order.total - (order.payment?.discount ?? 0);
     const refunded = new Map<string, number>();
     for (const { dishId, quantity } of earlier) {
       refunded.set(dishId, (refunded.get(dishId) ?? 0) + quantity);
@@ -68,7 +71,7 @@ export async function reportProblem(
         );
       }
       refunded.set(dish_id, before + quantity);
-      return { dish_id, name: bought.name, quantity, problem, refund: bought.price * quantity };
+      return { dish_id, name: bought.name, quantity, problem, refund: Math.floor((bought.price * quantity * paid) / order.total) };
     });
     await tx.insert(orderProblems).values(
       accepted.map(({ dish_id, quantity, problem, refund }) => ({
@@ -79,12 +82,20 @@ export async function reportProblem(
         refund,
       })),
     );
+    const refund = accepted.reduce((sum, one) => sum + one.refund, 0);
+    await addWalletEntry(tx, {
+      userId,
+      orderId: order.order_id,
+      kind: "refund",
+      amount: refund,
+      note: `${accepted.map(({ name, quantity, problem }) => `${quantity} × ${name} ${problem}`).join(", ")}. ${order.restaurant.name}`,
+    });
     return {
       order_id: order.order_id,
       restaurant: order.restaurant,
       items: accepted,
-      refund: accepted.reduce((sum, { refund }) => sum + refund, 0),
-      note: "Demo refund: it is saved on the order, and no real money moves",
+      refund,
+      note: "Demo refund: it is in the Twiggy Wallet now, and no real money moves",
     };
   });
 }
