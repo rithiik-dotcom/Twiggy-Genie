@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb, type Db } from "@/db/client";
 import { confirmations, orderItems, orderProblems, orders, restaurants } from "@/db/schema";
 import { canReport } from "@/domain/order-problems";
-import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "@/domain/payment";
+import { DEFAULT_PAYMENT, PAYMENT_METHODS, type PaymentMethod } from "@/domain/payment";
 import { orderProgress } from "@/domain/order-status";
 import {
   assertOrderable,
@@ -20,7 +20,7 @@ import { requireProfile, type Profile } from "./profiles";
 const CONFIRMATION_LIFETIME_MS = 10 * 60 * 1000;
 const RECENT_ORDERS = 20;
 /** Orders above this many rupees need a second yes. */
-const SECOND_CONFIRMATION_ABOVE = 2000;
+export const SECOND_CONFIRMATION_ABOVE = 2000;
 
 export const previewOrderInput = z.object({
   max_total: z
@@ -43,7 +43,7 @@ export const checkoutInput = placeOrderInput.extend({
 
 export const rateOrderInput = z.object({ stars: z.number().int().min(1).max(5) });
 
-const newId = (prefix: string) =>
+export const newId = (prefix: string) =>
   `${prefix}_${randomBytes(12).toString("base64url")}`;
 
 /** Simulated minutes per real minute. 5 delivers a 30 minute order in 6. */
@@ -61,7 +61,41 @@ function hashCart(cart: LoadedCart, { address, lat, lng }: Profile) {
     .digest("hex");
 }
 
-async function loadOrderableCart(tx: Db, userId: string, profile: Profile) {
+/** Saves the order and its dishes. The caller has made every check. */
+export async function insertOrder(
+  tx: Db,
+  cart: LoadedCart & { restaurant: NonNullable<LoadedCart["restaurant"]>; etaMinutes: number },
+  order: {
+    userId: string;
+    confirmationId: string;
+    address: string;
+    placedAt: Date;
+    paymentMethod: PaymentMethod;
+  },
+) {
+  const id = newId("ord");
+  await tx.insert(orders).values({
+    ...order,
+    id,
+    restaurantId: cart.restaurant.id,
+    total: cart.total,
+    prepMinutes: cart.prepMinutes,
+    etaMinutes: cart.etaMinutes,
+    speed: simulatorSpeed(),
+  });
+  await tx.insert(orderItems).values(
+    cart.lines.map(({ dish, quantity }) => ({
+      orderId: id,
+      dishId: dish.id,
+      name: dish.name,
+      price: dish.price,
+      quantity,
+    })),
+  );
+  return id;
+}
+
+export async function loadOrderableCart(tx: Db, userId: string, profile: Profile) {
   const cart = await loadCart(tx, userId, profile);
   const { restaurant, etaMinutes } = cart;
   if (!restaurant || etaMinutes === null) {
@@ -180,37 +214,19 @@ export async function placeOrder(
       };
     }
 
-    const [order] = await tx
-      .insert(orders)
-      .values({
-        id: newId("ord"),
-        userId,
-        restaurantId: cart.restaurant.id,
-        confirmationId: confirmation.id,
-        address: profile.address,
-        total: cart.total,
-        prepMinutes: cart.prepMinutes,
-        etaMinutes: cart.etaMinutes,
-        speed: simulatorSpeed(),
-        placedAt: now,
-        paymentMethod: payment_method,
-      })
-      .returning();
-    await tx.insert(orderItems).values(
-      cart.lines.map(({ dish, quantity }) => ({
-        orderId: order.id,
-        dishId: dish.id,
-        name: dish.name,
-        price: dish.price,
-        quantity,
-      })),
-    );
+    const orderId = await insertOrder(tx, cart, {
+      userId,
+      confirmationId: confirmation.id,
+      address: profile.address,
+      placedAt: now,
+      paymentMethod: payment_method,
+    });
     await tx
       .update(confirmations)
       .set({ usedAt: now })
       .where(eq(confirmations.id, confirmation.id));
     await clearCart(tx, userId);
-    return { order: await trackOrder(userId, order.id, tx) };
+    return { order: await trackOrder(userId, orderId, tx) };
   });
 
   if (result.order) return result.order;

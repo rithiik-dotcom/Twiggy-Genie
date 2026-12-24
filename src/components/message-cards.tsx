@@ -7,6 +7,7 @@ import { Bill } from "./bill";
 import { nth } from "./motion/text";
 import { CancelOrder, OrderProgress } from "./order-progress";
 import { Quantity } from "./quantity";
+import { SchedulePlan } from "./schedule-card";
 import { useShop } from "./shop";
 import { outputOf, type ToolOutputs } from "./tool-trace";
 
@@ -148,6 +149,19 @@ export function MessageCards({ calls, reply }: { calls: DynamicToolUIPart[]; rep
   const order = outputOf(last, "place_order", "track_order", "cancel_order");
   if (order) return <OrderCard order={order} />;
 
+  const plan = outputOf(last, "preview_schedule", "approve_schedule");
+  if (plan) {
+    return (
+      <div className="card rise-in max-w-md p-4">
+        <SchedulePlan {...plan} />
+        {"schedule_id" in plan && (
+          <Link href="/orders/schedules" className="button-quiet mt-2">
+            See my schedules
+          </Link>
+        )}
+      </div>
+    );
+  }
   const report = outputOf(last, "report_problem");
   if (report) return <RefundCard {...report} />;
 

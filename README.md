@@ -104,8 +104,12 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-nine-rho.vercel.a
 | `order_history` | Past orders, and the dish they order most |
 | `report_problem` | Report a missing or wrong dish of a delivered order, for a demo refund |
 | `cancel_order` | Cancel before cooking starts |
+| `preview_schedule` | Plan the cart for later, once or on chosen days, and return a `confirmation_id` |
+| `approve_schedule` | Start that plan. Needs its `confirmation_id` |
+| `list_schedules` | Planned orders, and what happened the last times |
+| `change_schedule` | Pause, resume, skip the next day or cancel |
 
-`update_cart`, `order_history` and `report_problem` are our additions. The other eight are the contest's contract.
+`update_cart`, `order_history`, `report_problem` and the four schedule tools are our additions. The other eight are the contest's contract.
 
 ## Guardrails
 
@@ -165,6 +169,16 @@ own style is always its final look and only an animation may hide it, so with
 move, scenes stop when they are off screen, and page changes use the browser's
 own view transitions.
 
+## Scheduled orders
+
+Order once at a later time, every day, or on chosen days. Start from the checkout ("Order later or every day"), ask Genie ("my usual every day at 8 AM"), or use the MCP tools. `/orders/schedules` lists the plans, with pause, skip and cancel.
+
+- **One yes to one exact plan.** The user sees the dishes, days, time window, address and highest price, and only then says yes. The id of a plan never works in `place_order`, and the other way round.
+- **Everything is checked again each time**, by code and not by a model: the restaurant is open, the dishes fit today's diet and allergies, and the price is within the limit. If anything is wrong, nothing is ordered and the reason is shown.
+- **Never above ₹2,000.** Such an order needs a second yes each time.
+- **A window, not a minute.** Vercel's timer looks every 15 minutes and can be up to 15 minutes late on the free plan, so "8:00" means that the order is placed between 8:00 and 8:30, India time. More than 2 hours late, it orders nothing.
+- **On test versions the timer is off** until you turn it on in Vercel. There, a due order is placed when its owner opens the orders page or has the app open.
+
 ## Limits
 
 Genie's answers cost money, so there is a limit for one person and one for everybody together. The others stop scripts, and are far above normal use. A refused request gets status 429, with `Retry-After` in seconds. All limits are in `src/server/limits.ts`.
@@ -173,6 +187,8 @@ Genie's answers cost money, so there is a limit for one person and one for every
 | --- | --- |
 | Genie messages, one account | 100 in 24 hours (`USER_MESSAGES_PER_DAY`) |
 | Genie messages, all accounts | 1,000 in 24 hours (`ALL_MESSAGES_PER_DAY`) |
+| Genie messages, one person | 10 a minute |
+| Website actions, one person (search, cart, orders) | 240 a minute |
 | Genie messages, one guest and all guests | 30 and 100 in 24 hours (`GUEST_MESSAGES_PER_DAY`) |
 | `/mcp` requests, one user | 300 a minute |
 | Test tokens, one address | 600 an hour |
@@ -318,6 +334,9 @@ Not run in full yet.
 | `POST /api/account/password` | Change the password. Ends all other access |
 | `POST /api/account/logout-everywhere` | End all other logins and assistant tokens |
 | `POST /api/orders/:id/cancel` | Cancel before cooking starts |
+| `POST /api/schedules/preview` | Plan the cart for later: `time`, and `date` or `days`, and an optional `max_total` |
+| `GET`, `POST /api/schedules` | List the plans, or start the one with that `confirmation_id` |
+| `PATCH /api/schedules/:id` | `{"action": "pause", "resume", "skip_next" or "cancel"}` |
 
 Search filters: `query`, `cuisine`, `diet`, `exclude_allergens` (comma-separated), `max_price` (per dish), `min_rating` (restaurant), `max_eta_minutes`, `min_spice`, `max_spice`, `sort` (`rating`, `price` or `eta`) and `limit`. A misspelled filter is an error.
 

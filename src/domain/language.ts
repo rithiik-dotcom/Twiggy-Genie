@@ -5,6 +5,7 @@ export const isDevanagari = (text: string) => /[\u0900-\u097F]/.test(text);
 
 /** What the chat's buttons send. The user pressed them, but did not write them. */
 export const YES_BUTTON = "Yes, place the order";
+export const YES_SCHEDULE_BUTTON = "Yes, start this schedule";
 export const NO_BUTTON = "No, do not order it yet";
 
 const wordSet = (words: string) => new Set(words.split(/\s+/));
@@ -36,7 +37,7 @@ const NEUTRAL = wordSet(`
 /** Null when the text alone does not tell, such as "2" or "paneer tikka". */
 export function detectLanguage(text: string): Language | null {
   if (isDevanagari(text)) return "hindi";
-  if ([YES_BUTTON, NO_BUTTON].includes(text.trim())) return null;
+  if ([YES_BUTTON, YES_SCHEDULE_BUTTON, NO_BUTTON].includes(text.trim())) return null;
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
   const hindi = words.filter((word) => HINDI.has(word)).length;
   const english = words.filter((word) => ENGLISH.has(word)).length;

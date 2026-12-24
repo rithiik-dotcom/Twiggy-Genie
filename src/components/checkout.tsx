@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, Bike, Check, CreditCard, Smartphone } from "lucide-react";
+import { Banknote, Bike, CalendarClock, Check, CreditCard, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
@@ -13,6 +13,7 @@ import { Bill } from "./bill";
 import { Genie } from "./art/genie";
 import { Dialog } from "./dialog";
 import { nth } from "./motion/text";
+import { ScheduleForm } from "./schedule-form";
 import { useShop, type Order } from "./shop";
 
 type Preview = Awaited<ReturnType<typeof previewOrder>>;
@@ -22,6 +23,7 @@ const CELEBRATE_MS = 2500;
 type Step =
   | { name: "checking" }
   | { name: "review"; preview: Preview; id: string; addresses: SavedAddress[] }
+  | { name: "schedule"; total: number }
   | { name: "second-yes"; preview: Preview; id: string }
   | { name: "placed"; restaurant: string }
   | { name: "stopped"; message: string };
@@ -90,6 +92,11 @@ export function useCheckout() {
     }
   }
 
+  function schedule(preview: Preview) {
+    attempt.current += 1;
+    setStep({ name: "schedule", total: preview.total });
+  }
+
   const placed = step?.name === "placed";
   useEffect(() => {
     if (!placed) return;
@@ -102,7 +109,7 @@ export function useCheckout() {
     setStep(null);
   }
 
-  return { step, busy, leftOut, payment, setPayment, start, check, deliverTo, place, close };
+  return { step, busy, leftOut, payment, setPayment, start, check, deliverTo, place, schedule, close };
 }
 
 const PAYMENT_ICONS = { upi: Smartphone, card: CreditCard, cash: Banknote };
@@ -123,6 +130,7 @@ export function Checkout({
   check,
   deliverTo,
   place,
+  schedule,
   close,
 }: ReturnType<typeof useCheckout>) {
   if (!step) return null;
@@ -135,6 +143,13 @@ export function Checkout({
           <div className="skeleton h-6 w-2/3" />
           <div className="skeleton h-11" />
         </div>
+      </Dialog>
+    );
+  }
+  if (step.name === "schedule") {
+    return (
+      <Dialog title="Order later" onClose={close}>
+        <ScheduleForm total={step.total} onClose={close} />
       </Dialog>
     );
   }
@@ -246,6 +261,11 @@ export function Checkout({
             })}
           </div>
         </fieldset>
+      )}
+      {preview.total <= 2000 && (
+        <button type="button" className="button-secondary mt-4 w-full" onClick={() => schedule(preview)}>
+          <CalendarClock className="size-4" aria-hidden="true" /> Order later or every day
+        </button>
       )}
       <fieldset className="mt-5 border-t border-line pt-4">
         <legend className="sr-only">How would you like to pay?</legend>

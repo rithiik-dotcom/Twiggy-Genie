@@ -15,11 +15,15 @@ import {
 import { ADDRESS_LABELS } from "../domain/addresses";
 import { DIETS, VEG_TYPES } from "../domain/food";
 import { PROBLEMS } from "../domain/order-problems";
+import { DAY_KEYS } from "../domain/schedule";
 import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "../domain/payment";
 
 export const dietEnum = pgEnum("diet", DIETS);
 export const vegTypeEnum = pgEnum("veg_type", VEG_TYPES);
 export const tokenKindEnum = pgEnum("token_kind", ["session", "mcp"]);
+
+/** A draft waits for the user's yes. A finished one-time plan has ended. */
+const SCHEDULE_STATUSES = ["draft", "active", "paused", "ended"] as const;
 
 const createdAt = () =>
   timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -267,4 +271,69 @@ export const orderProblems = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("order_problems_order_idx").on(t.orderId)],
+);
+
+/**
+ * An order for later, once or every week. The dishes, address and highest price
+ * are copies of what the user said yes to, so the plan cannot change by itself.
+ */
+export const schedules = pgTable(
+  "schedules",
+  {
+    /** Also the confirmation id the user says yes to while it is a draft. */
+    id: text("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    status: text("status", { enum: SCHEDULE_STATUSES }).notNull(),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    address: text("address").notNull(),
+    city: text("city").notNull(),
+    lat: doublePrecision("lat").notNull(),
+    lng: doublePrecision("lng").notNull(),
+    /** India time, such as 08:00. */
+    time: text("time").notNull(),
+    /** One of these two is set. */
+    date: text("date"),
+    days: text("days", { enum: DAY_KEYS }).array(),
+    maxTotal: integer("max_total").notNull(),
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("schedules_user_idx").on(t.userId),
+    index("schedules_due_idx").on(t.status, t.nextRunAt),
+  ],
+);
+
+export const scheduleItems = pgTable(
+  "schedule_items",
+  {
+    scheduleId: text("schedule_id")
+      .notNull()
+      .references(() => schedules.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.scheduleId, t.dishId] })],
+);
+
+/** The key allows one row for each planned moment, so none can order twice. */
+export const scheduleRuns = pgTable(
+  "schedule_runs",
+  {
+    scheduleId: text("schedule_id")
+      .notNull()
+      .references(() => schedules.id, { onDelete: "cascade" }),
+    plannedFor: timestamp("planned_for", { withTimezone: true }).notNull(),
+    orderId: text("order_id").references(() => orders.id, { onDelete: "cascade" }),
+    /** Why nothing was ordered, in words for the user. */
+    problem: text("problem"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.scheduleId, t.plannedFor] })],
 );

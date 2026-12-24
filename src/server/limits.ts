@@ -32,13 +32,20 @@ async function countUse(limits: Limit[]): Promise<number | null> {
     .returning({ id: guestUsage.id });
   const waits = await Promise.all(
     limits.map(async ({ counter, max, windowMs }) => {
+      const since = new Date(Date.now() - windowMs);
+      // Counters for one minute get many rows, so theirs go at once.
+      if (windowMs === MINUTE_MS) {
+        await db
+          .delete(guestUsage)
+          .where(and(eq(guestUsage.counter, counter), lte(guestUsage.createdAt, since)));
+      }
       const uses = await db
         .select({ at: guestUsage.createdAt })
         .from(guestUsage)
         .where(
           and(
             eq(guestUsage.counter, counter),
-            gt(guestUsage.createdAt, new Date(Date.now() - windowMs)),
+            gt(guestUsage.createdAt, since),
           ),
         )
         .orderBy(asc(guestUsage.createdAt))
@@ -109,6 +116,8 @@ const fromEnv = (name: string, fallback: number) =>
   z.coerce.number().int().positive().parse(process.env[name] || fallback);
 
 const MESSAGES_PER_GUEST = 30;
+/** Faster than anyone reads Genie's answers. */
+const MESSAGES_PER_MINUTE = 10;
 
 /**
  * Call before a request that uses the model, because those cost money. There is
@@ -122,6 +131,11 @@ export async function countGenieMessage(user: AuthUser) {
   const [mine, everyone] = isGuest
     ? [MESSAGES_PER_GUEST, fromEnv("GUEST_MESSAGES_PER_DAY", 100)]
     : [fromEnv("USER_MESSAGES_PER_DAY", 100), fromEnv("ALL_MESSAGES_PER_DAY", 1000)];
+  await countOrRefuse(
+    [{ counter: `genie-minute:${user.id}`, max: MESSAGES_PER_MINUTE, windowMs: MINUTE_MS }],
+    "too_fast",
+    "That was a lot of messages in one minute. Wait a moment and try again",
+  );
   await countOrRefuse(
     [
       { counter: `genie:${user.id}`, max: mine, windowMs: DAY_MS },
@@ -140,6 +154,14 @@ const CALLS_PER_MINUTE = 300;
 /** The seconds to wait, or null when the call may go on. */
 export const countMcpCall = (userId: string) =>
   countUse([{ counter: `mcp:${userId}`, max: CALLS_PER_MINUTE, windowMs: MINUTE_MS }]);
+
+/** Search, cart, orders and everything else on the website, for one person. */
+export const countWebRequest = (userId: string) =>
+  countOrRefuse(
+    [{ counter: `web:${userId}`, max: 240, windowMs: MINUTE_MS }],
+    "too_many_requests",
+    "Too many requests. Try again in a minute",
+  );
 
 /** Each open page needs one stream, and a new one every few minutes. */
 export const countOrderStream = (userId: string) =>

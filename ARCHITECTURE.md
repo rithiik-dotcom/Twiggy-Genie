@@ -38,6 +38,15 @@ Three details matter:
 - **Genie cannot answer its own question.** An id issued while answering a message is refused in that same answer, so a user message always comes in between.
 - **What this cannot prove:** that a human read the preview in an outside assistant. The tool instructions ask the assistant to wait, but only that assistant controls its own chat.
 
+## Orders that place themselves
+
+A scheduled order has nobody there to say yes, so the yes comes earlier and covers less: these dishes, this address, these times and this highest price. It is kept in its own table, so `place_order` cannot use it.
+
+- **No model takes part when the time comes.** `runDueSchedules` (`src/server/schedules.ts`) loads the plan, checks it with the same rules as every other order, and orders or writes down why not.
+- **One planned moment gives at most one order.** The timer may fire twice, and the live site and the test versions share one database. Each run locks the user's row, looks again if the plan is still due, and saves a row whose key is the plan and the planned moment.
+- **The order and that row are saved together.** If something breaks halfway, neither exists and the next check tries again.
+- **The timer needs no secret.** Vercel calls the function privately (`vercel.json`), and it only does what is due.
+
 ## How Genie decides to ask or act
 
 The rule is in the prompt (`src/genie/agent.ts`), because judging what somebody means is what the model is good at:
@@ -92,6 +101,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | `cart_items` | One cart per user, from one restaurant |
 | `guest_usage` | Counts uses for every limit, for 24 hours. Addresses are hashed |
 | `confirmations` | What the user was shown, as a hash |
+| `schedules`, `schedule_items`, `schedule_runs` | Planned orders with the approved address and highest price, and the result of each planned moment |
 | `orders`, `order_items` | Names and prices are copied, so later menu changes do not alter old orders. The demo payment choice and the user's own stars are on the order too, and only the web page reads them |
 
 **Order status is not stored.** It is calculated from the time the order was placed, the cooking time and the travel time. Serverless apps have no process that keeps running, so a background job could stop and leave an order stuck. A calculation cannot.

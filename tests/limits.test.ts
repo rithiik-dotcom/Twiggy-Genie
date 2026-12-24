@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as signup } from "@/app/api/auth/signup/route";
+import { GET as getCart } from "@/app/api/cart/route";
 import { POST as createToken } from "@/app/api/eval/token/route";
 import { POST as mcp } from "@/app/mcp/route";
 import { getDb } from "@/db/client";
@@ -113,4 +114,22 @@ test("an assistant stuck in a loop is told when to come back", async () => {
   expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
   expect(refused.headers.get("access-control-allow-origin")).toBe("*");
   expect((await list(other.token)).status).toBe(200);
+});
+
+test("one person cannot send more than 10 Genie messages a minute", async () => {
+  for (let i = 0; i < 10; i++) expect(await refusal(account("asha"))).toBeNull();
+  expect(await refusal(account("asha"))).toBe("too_fast");
+  expect(await refusal(account("ravi"))).toBeNull();
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+  expect(await refusal(account("asha"))).toBeNull();
+});
+
+test("the website's own actions are limited for each person", async () => {
+  const { token, id } = await newUser();
+  const other = await newUser();
+  await fill(`web:${id}`, 240);
+  const refused = await getCart(request("GET", { token }));
+  expect(refused.status).toBe(429);
+  expect(Number(refused.headers.get("retry-after"))).toBeGreaterThan(0);
+  expect((await getCart(request("GET", { token: other.token }))).status).toBe(200);
 });

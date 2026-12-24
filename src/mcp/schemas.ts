@@ -169,6 +169,49 @@ export const problemOutput = z.object({
   note: z.string(),
 });
 
+const planItems = z.array(
+  z.object({
+    dish_id: z.string(),
+    name: z.string(),
+    price: rupees.describe("Today's price"),
+    quantity: z.number().int(),
+  }),
+);
+
+const plan = z.object({
+  when: z.string().describe("The days, and when the order is placed in India time. The food arrives later"),
+  repeats: z.boolean(),
+  next_order_at: z.string().nullable(),
+  restaurant: restaurantRef,
+  items: planItems,
+  total_today: rupees,
+  max_total: rupees.describe("Above this, nothing is ordered that day"),
+  address: z.string(),
+});
+
+export const schedulePreviewOutput = plan.extend({
+  confirmation_id: z.string(),
+  expires_at: z.string(),
+  state: z.string(),
+});
+
+export const scheduleOutput = plan.extend({
+  schedule_id: z.string(),
+  status: z.enum(["draft", "active", "paused", "ended"]),
+  recent_runs: z.array(
+    z.object({
+      planned_for: z.string(),
+      order_id: z.string().nullable(),
+      problem: z.string().nullable().describe("Why nothing was ordered"),
+    }),
+  ),
+});
+
+export const schedulesOutput = z.object({
+  now: z.string().describe("The date and time in India"),
+  schedules: z.array(scheduleOutput),
+});
+
 export const orderOutput = z.object({
   order_id: z.string(),
   status,

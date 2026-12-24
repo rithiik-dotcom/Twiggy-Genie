@@ -7,6 +7,8 @@ import type {
   orderOutput,
   previewOutput,
   problemOutput,
+  scheduleOutput,
+  schedulePreviewOutput,
   searchOutput,
 } from "@/mcp/schemas";
 
@@ -21,6 +23,10 @@ const LABELS: Record<string, [running: string, done: string]> = {
   track_order: ["Checking the order", "Checked the order"],
   order_history: ["Looking at past orders", "Looked at past orders"],
   report_problem: ["Checking what went wrong", "Reported the problem"],
+  preview_schedule: ["Planning the order", "Planned the order"],
+  approve_schedule: ["Starting the schedule", "Started the schedule"],
+  list_schedules: ["Looking at your schedules", "Looked at your schedules"],
+  change_schedule: ["Changing the schedule", "Changed the schedule"],
   cancel_order: ["Cancelling the order", "Cancelled the order"],
 };
 
@@ -33,6 +39,8 @@ export type ToolOutputs = {
   track_order: z.infer<typeof orderOutput>;
   cancel_order: z.infer<typeof orderOutput>;
   report_problem: z.infer<typeof problemOutput>;
+  preview_schedule: z.infer<typeof schedulePreviewOutput>;
+  approve_schedule: z.infer<typeof scheduleOutput>;
 };
 
 type ToolResult = {
@@ -42,6 +50,7 @@ type ToolResult = {
   total?: number;
   status?: string;
   refund?: number;
+  when?: string;
 };
 
 export const isTool = (part: { type: string }): part is DynamicToolUIPart =>
@@ -78,6 +87,7 @@ function summary(result: ToolResult) {
     return `${result.total_restaurants} ${result.total_restaurants === 1 ? "match" : "matches"}`;
   }
   return [
+    result.when,
     result.restaurant?.name,
     result.total !== undefined && `₹${result.total}`,
     result.refund !== undefined && `₹${result.refund} demo refund`,

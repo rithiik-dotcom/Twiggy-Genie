@@ -4,6 +4,7 @@ import type { NextRequest, NextResponse } from "next/server";
 import { getDb, type Db } from "@/db/client";
 import { authTokens, users } from "@/db/schema";
 import { HttpError } from "./http";
+import { countWebRequest } from "./limits";
 
 export const SESSION_COOKIE = "twiggy_session";
 
@@ -89,6 +90,7 @@ export async function requireUser(request: NextRequest): Promise<AuthUser> {
     user = await findUserByToken(cookie, "session");
   }
   if (!user) throw new HttpError(401, "unauthorized", "Please log in");
+  await countWebRequest(user.id);
   return user;
 }
 

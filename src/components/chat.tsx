@@ -4,7 +4,7 @@ import type { UIMessage } from "ai";
 import { ArrowUp, Bike, ChefHat, House, Languages, Mic, RotateCcw, Square, ThumbsUp, X } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
-import { NO_BUTTON, YES_BUTTON } from "@/domain/language";
+import { NO_BUTTON, YES_BUTTON, YES_SCHEDULE_BUTTON } from "@/domain/language";
 import type { Suggestion } from "@/server/suggestions";
 import { DishArt } from "./art/dish-art";
 import { Genie } from "./art/genie";
@@ -160,10 +160,12 @@ export function Chat({
     lastMessage?.role === "assistant" ? lastMessage.parts.findLast(isTool) : undefined;
   const lastResult = lastCall && toolResult(lastCall);
   const needsSecondYes = lastResult?.error?.code === "second_confirmation_required";
+  const isPlan = lastCall?.toolName === "preview_schedule";
   const awaitingYes =
     !busy &&
-    ((lastCall?.toolName === "preview_order" && lastResult && !lastResult.error) ||
+    (((lastCall?.toolName === "preview_order" || isPlan) && lastResult && !lastResult.error) ||
       needsSecondYes);
+  const yes = isPlan ? YES_SCHEDULE_BUTTON : YES_BUTTON;
   const lastPart = lastMessage?.parts.at(-1);
   const waiting =
     busy && !(lastMessage?.role === "assistant" && lastPart?.type === "text");
@@ -230,8 +232,8 @@ export function Chat({
               )}
               {awaitingYes && (
                 <div className="flex flex-wrap gap-2 sm:pl-13">
-                  <button type="button" className="button deal-in" onClick={() => send(YES_BUTTON)}>
-                    {needsSecondYes ? "Yes, I am sure" : YES_BUTTON}
+                  <button type="button" className="button deal-in" onClick={() => send(yes)}>
+                    {needsSecondYes ? "Yes, I am sure" : yes}
                   </button>
                   <button type="button" className="button-secondary deal-in" style={nth(1)} onClick={() => send(NO_BUTTON)}>
                     Not yet

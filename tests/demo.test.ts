@@ -59,7 +59,13 @@ test("one address can start 30 demos a day, and others are not affected", async 
 
 test("a guest can send 30 Genie messages, and an account can send more", async () => {
   const { user } = await guest();
-  for (let i = 0; i < 30; i++) expect(await refused(user)).toBeNull();
+  // Spread out, because there is also a limit for one minute.
+  const start = Date.now();
+  for (let i = 0; i < 30; i++) {
+    vi.useFakeTimers({ toFake: ["Date"], now: start + i * 10_000 });
+    expect(await refused(user)).toBeNull();
+  }
+  vi.useFakeTimers({ toFake: ["Date"], now: start + 10 * 60_000 });
   expect(await refused(user)).toBe("guest_limit");
   expect(await refused((await guest()).user)).toBeNull();
   expect(await refused({ ...user, email: "asha@example.com" })).toBeNull();

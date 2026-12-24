@@ -43,6 +43,13 @@
       "when": 1798092823646,
       "tag": "0005_addresses_and_order_problems",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798097364032,
+      "tag": "0006_scheduled_orders",
+      "breakpoints": true
     }
   ]
 }

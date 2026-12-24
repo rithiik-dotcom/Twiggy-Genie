@@ -16,6 +16,15 @@ import { orderHistory } from "@/server/history";
 import { HttpError } from "@/server/http";
 import { reportProblem, reportProblemInput } from "@/server/order-problems";
 import {
+  approveSchedule,
+  approveScheduleInput,
+  changeSchedule,
+  changeScheduleInput,
+  listSchedules,
+  previewSchedule,
+  previewScheduleInput,
+} from "@/server/schedules";
+import {
   cancelOrder,
   placeOrder,
   placeOrderInput,
@@ -31,6 +40,9 @@ import {
   orderOutput,
   previewOutput,
   problemOutput,
+  scheduleOutput,
+  schedulePreviewOutput,
+  schedulesOutput,
   searchOutput,
 } from "./schemas";
 
@@ -40,6 +52,7 @@ To order: search_restaurants or get_menu, add_to_cart, preview_order, show the u
 
 - Never call place_order until the user has said yes to that exact preview.
 - If place_order asks for a second confirmation, ask the user again. Do not answer for them.
+- For a later time or a repeating order, use preview_schedule instead of preview_order, then approve_schedule after a clear yes to that exact plan. The window is when the order is placed, and the food arrives after that.
 - If a request is too vague to search for, ask one short question first.
 - If nothing matches, give the user the real reason (no_match_reason) and offer one or two dishes from alternatives, by name. Never name a dish or restaurant that no tool returned.
 - If they named a restaurant or dish that search cannot find, tell them it was not found first. Do not put a substitute in the cart until they agree to it or tell you to choose.
@@ -226,6 +239,57 @@ export function createMcpServer(userId: string) {
       annotations: { ...DESTRUCTIVE, idempotentHint: true },
     },
     (input) => run(() => cancelOrder(userId, input.order_id)),
+  );
+
+  server.registerTool(
+    "preview_schedule",
+    {
+      title: "Preview a schedule",
+      description:
+        "Plan the dishes in the cart for later: once on a date, or every week on chosen days. Returns a confirmation_id and orders nothing. Show the user the dishes, time window, days, address and highest price, then wait for their yes. Call list_schedules first if you do not know today's date.",
+      inputSchema: previewScheduleInput,
+      outputSchema: schedulePreviewOutput,
+      annotations: WRITE,
+    },
+    (input) => run(() => previewSchedule(userId, input)),
+  );
+
+  server.registerTool(
+    "approve_schedule",
+    {
+      title: "Start a schedule",
+      description:
+        "Start the previewed schedule. Only call this after the user said yes to that preview. From then on it orders by itself, after checking the restaurant, the food rules and the price each time.",
+      inputSchema: approveScheduleInput,
+      outputSchema: scheduleOutput,
+      annotations: DESTRUCTIVE,
+    },
+    (input) => run(() => approveSchedule(userId, input)),
+  );
+
+  server.registerTool(
+    "list_schedules",
+    {
+      title: "List schedules",
+      description:
+        "The user's planned orders, what happened the last times, and the date and time in India now.",
+      inputSchema: z.object({}),
+      outputSchema: schedulesOutput,
+      annotations: READ,
+    },
+    () => run(() => listSchedules(userId)),
+  );
+
+  server.registerTool(
+    "change_schedule",
+    {
+      title: "Change a schedule",
+      description: "Pause, resume or cancel a schedule, or skip its next day.",
+      inputSchema: changeScheduleInput.extend({ schedule_id: z.string().max(100) }),
+      outputSchema: schedulesOutput,
+      annotations: DESTRUCTIVE,
+    },
+    ({ schedule_id, action }) => run(() => changeSchedule(userId, schedule_id, { action })),
   );
 
   return server;

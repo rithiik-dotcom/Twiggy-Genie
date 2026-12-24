@@ -78,13 +78,20 @@ export async function loadCart(db: Db, userId: string, profile: Profile) {
     .where(eq(cartItems.userId, userId))
     .orderBy(asc(cartItems.createdAt), asc(dishes.id));
 
+  return summarise(lines, profile);
+}
+
+type Place = Pick<Profile, "lat" | "lng">;
+
+/** Works out the total and the delivery time for dishes of one restaurant. */
+export function summarise(lines: (Line & { quantity: number })[], to: Place) {
   const restaurant = lines.at(0)?.restaurant ?? null;
   const prepMinutes = Math.max(0, ...lines.map(({ dish }) => dish.prepMinutes));
   return {
     lines,
     restaurant,
     prepMinutes,
-    etaMinutes: restaurant && etaMinutes(prepMinutes, restaurant, profile),
+    etaMinutes: restaurant && etaMinutes(prepMinutes, restaurant, to),
     total: lines.reduce((sum, line) => sum + line.dish.price * line.quantity, 0),
   };
 }

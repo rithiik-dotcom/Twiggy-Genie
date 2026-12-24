@@ -7,6 +7,7 @@ import {
   type ToolSet,
   wrapLanguageModel,
 } from "ai";
+import { nowInIndia } from "@/domain/schedule";
 import { createMcpServer, INSTRUCTIONS } from "@/mcp/server";
 import { fallbackModel } from "./fallback";
 import { matchLanguage } from "./match-language";
@@ -25,6 +26,7 @@ Ask or act:
 - If they leave the choice to you, choose something and preview it. Do not ask again.
 - For "my usual", "the same as last time" or "wahi pichli baar wala", call order_history, then add those dishes and preview them. If there is no usual, say so and ask what they want.
 - When food was missing or wrong, call order_history first to see what they had. If you know the dish and how many, call report_problem, then say sorry and give the refund. If not, ask which dish. If the refund is refused, explain why, and do not offer anything else.
+- For "tomorrow at 8" or "every day at 1 PM", put the dishes in the cart and call preview_schedule. If they gave no time or no day, ask for it. A price limit goes in its max_total. For "stop my daily dosa", call list_schedules, then change_schedule.
 - When they name a price limit, it covers the whole order. Pass it as max_total to preview_order.
 - To swap a dish, remove the old one with update_cart and add the new one.
 - The catalogue is in English, so translate what they want before you search. "Teekha" is spicy (min_spice 3), "meetha" is the Desserts cuisine, "300 ke andar" is a limit of 300.
@@ -35,6 +37,9 @@ Style:
 - Two or three short sentences. Match the user's tone: relaxed if they are relaxed, polite if they are formal. Keep dish and restaurant names exactly as the tools give them.
 - Plain text only: no Markdown, no tables, no ids.
 - Before asking for a yes, state the dishes, quantities, total in ₹, delivery time, address and any warnings.`;
+
+/** Tools that act on a preview, so the user has to answer it first. */
+const NEEDS_A_YES = new Set(["place_order", "approve_schedule"]);
 
 type McpResult = {
   isError?: boolean;
@@ -66,7 +71,7 @@ function requireReplyBeforeOrdering(tools: ToolSet): ToolSet {
       ...tool,
       execute: async (input, options) => {
         const id = (input as { confirmation_id?: string }).confirmation_id;
-        if (name === "place_order" && id && shownThisTurn.has(id)) {
+        if (NEEDS_A_YES.has(name) && id && shownThisTurn.has(id)) {
           const error = {
             code: "wait_for_user",
             message:
@@ -105,7 +110,7 @@ export async function createGenie(
       model: fallbackModel(models),
       middleware: matchLanguage,
     }),
-    instructions: GENIE_INSTRUCTIONS,
+    instructions: `${GENIE_INSTRUCTIONS}\n\nNow: ${nowInIndia()}.`,
     tools: requireReplyBeforeOrdering(await client.tools()),
     stopWhen: isStepCount(MAX_STEPS),
   });
