@@ -18,6 +18,7 @@ const LABELS: Record<string, [running: string, done: string]> = {
   preview_order: ["Preparing the preview", "Prepared the preview"],
   place_order: ["Placing the order", "Placed the order"],
   track_order: ["Checking the order", "Checked the order"],
+  order_history: ["Looking at past orders", "Looked at past orders"],
   cancel_order: ["Cancelling the order", "Cancelled the order"],
 };
 

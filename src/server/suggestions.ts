@@ -1,7 +1,4 @@
-import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { dishes, restaurants } from "@/db/schema";
-import { dishProblem } from "@/domain/dish-rules";
+import { findUsual, orderableDishes } from "./history";
 import { listOrders } from "./orders";
 import type { Profile } from "./profiles";
 
@@ -55,24 +52,18 @@ export async function suggestDishes(
   profile: Profile,
   now = new Date(),
 ): Promise<Suggestion[]> {
-  const [rows, history] = await Promise.all([
-    getDb()
-      .select({ dish: dishes })
-      .from(dishes)
-      .innerJoin(restaurants, eq(restaurants.id, dishes.restaurantId))
-      .where(and(eq(restaurants.city, profile.city), eq(restaurants.isOpen, true))),
+  const [safe, history] = await Promise.all([
+    orderableDishes(profile),
     listOrders(userId),
   ]);
-  const safe = rows.filter(({ dish }) => !dishProblem(dish, profile));
-  const safeIds = new Set(safe.map(({ dish }) => dish.id));
   const cheapest = new Map<string, number>();
-  for (const { dish } of safe) {
+  for (const dish of safe) {
     const name = withoutSize(dish.name);
     cheapest.set(name, Math.min(dish.price, cheapest.get(name) ?? Infinity));
   }
 
   const suggestions: Suggestion[] = [];
-  const usual = findUsual(history, safeIds);
+  const usual = findUsual(history, new Set(safe.map(({ id }) => id)));
   if (usual) {
     suggestions.push({
       dish: usual.name,
@@ -92,29 +83,4 @@ export async function suggestDishes(
     });
   }
   return suggestions.slice(0, COUNT);
-}
-
-/** The dish ordered in the most separate orders, once there are at least two. */
-function findUsual(
-  history: Awaited<ReturnType<typeof listOrders>>,
-  safeIds: Set<string>,
-) {
-  const counts = new Map<string, { name: string; restaurant: string; times: number }>();
-  for (const order of history) {
-    if (order.status === "CANCELLED") continue;
-    for (const item of order.items) {
-      if (!safeIds.has(item.dish_id)) continue;
-      const seen = counts.get(item.dish_id);
-      if (seen) seen.times += 1;
-      else {
-        counts.set(item.dish_id, {
-          name: item.name,
-          restaurant: order.restaurant.name,
-          times: 1,
-        });
-      }
-    }
-  }
-  const [top] = [...counts.values()].sort((a, b) => b.times - a.times);
-  return top && top.times >= 2 ? top : undefined;
 }

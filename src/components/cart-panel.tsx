@@ -3,13 +3,14 @@
 import { ChevronRight, ShoppingBag, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { isActive } from "@/domain/order-status";
 import { DishArt } from "./art/dish-art";
 import { Checkout, useCheckout } from "./checkout";
 import { Dialog } from "./dialog";
 import { Digits } from "./motion/text";
 import { OrderProgress } from "./order-progress";
 import { Quantity } from "./quantity";
-import { isActive, useShop, type Cart } from "./shop";
+import { useShop, type Cart } from "./shop";
 
 function CartLines({ cart, onCheckout }: { cart: Cart; onCheckout: () => void }) {
   const blocked = cart.items.some((item) => item.problem);

@@ -84,12 +84,16 @@ export const loginFailures = pgTable(
   (t) => [index("login_failures_email_idx").on(t.email, t.createdAt)],
 );
 
-/** Counts what guests do, so the open demo cannot be misused. Kept for a day. */
+/**
+ * Counts uses for every limit in `src/server/limits.ts`, kept for a day. It
+ * started with guests only, and test versions share the live database, so it
+ * keeps its first name.
+ */
 export const guestUsage = pgTable(
   "guest_usage",
   {
     id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
-    /** What is counted, such as one guest's Genie messages. Never a plain IP. */
+    /** What is counted, such as one person's Genie messages. Never a plain IP. */
     counter: text("counter").notNull(),
     createdAt: createdAt(),
   },

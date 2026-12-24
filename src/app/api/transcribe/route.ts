@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { describeModelError } from "@/genie/model-errors";
 import { transcribe } from "@/genie/transcribe";
 import { requireUser } from "@/server/auth";
-import { countGuestMessage } from "@/server/guests";
+import { countGenieMessage } from "@/server/limits";
 import { HttpError, route } from "@/server/http";
 
 export const maxDuration = 30;
@@ -29,7 +29,7 @@ export const POST = route(async (request) => {
   if (!isWav(wav)) {
     throw new HttpError(400, "invalid_audio", "Send a WAV recording");
   }
-  await countGuestMessage(user);
+  await countGenieMessage(user);
   try {
     return NextResponse.json({ text: await transcribe(wav) });
   } catch (error) {

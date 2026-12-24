@@ -12,6 +12,7 @@ import {
   viewCart,
 } from "@/server/carts";
 import { getMenu, searchInput, searchRestaurants } from "@/server/catalogue";
+import { orderHistory } from "@/server/history";
 import { HttpError } from "@/server/http";
 import {
   cancelOrder,
@@ -24,6 +25,7 @@ import {
 } from "@/server/orders";
 import {
   cartOutput,
+  historyOutput,
   menuOutput,
   orderOutput,
   previewOutput,
@@ -184,6 +186,19 @@ export function createMcpServer(userId: string) {
           ? trackLatestOrder(userId)
           : trackOrder(userId, order_id),
       ),
+  );
+
+  server.registerTool(
+    "order_history",
+    {
+      title: "Order history",
+      description:
+        'The user\'s past orders and their usual dish. Use it for "my usual", "the same as last time" or "what did I order". Ordering again works like any order: add_to_cart, preview_order, a yes, place_order.',
+      inputSchema: z.object({}),
+      outputSchema: historyOutput,
+      annotations: READ,
+    },
+    () => run(() => orderHistory(userId)),
   );
 
   server.registerTool(

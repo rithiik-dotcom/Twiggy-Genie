@@ -21,6 +21,12 @@ export async function readJson(request: NextRequest): Promise<unknown> {
   }
 }
 
+/** Tells a program that hit a limit when to come back. */
+function retryAfter({ details }: HttpError): HeadersInit {
+  const seconds = details.retry_after_seconds;
+  return seconds === undefined ? {} : { "Retry-After": String(seconds) };
+}
+
 /** Gives every API route the same error shape and hides internal errors. */
 export function route<Args extends unknown[]>(
   handler: (request: NextRequest, ...args: Args) => Promise<NextResponse>,
@@ -38,7 +44,7 @@ export function route<Args extends unknown[]>(
               message: error.message,
             },
           },
-          { status: error.status },
+          { status: error.status, headers: retryAfter(error) },
         );
       }
       if (error instanceof ZodError) {

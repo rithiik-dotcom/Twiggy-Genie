@@ -114,6 +114,40 @@ const status = z.enum([
   "CANCELLED",
 ]);
 
+export const historyOutput = z.object({
+  usual: z
+    .object({
+      dish_id: z.string(),
+      name: z.string(),
+      restaurant: z.string(),
+      times_ordered: z.number().int(),
+    })
+    .nullable()
+    .describe("The dish they order most and can have now. Null if there is none yet"),
+  orders: z
+    .array(
+      z.object({
+        order_id: z.string(),
+        placed_at: z.string(),
+        status,
+        restaurant: restaurantRef,
+        items: z.array(
+          z.object({
+            dish_id: z.string(),
+            name: z.string(),
+            price: rupees.describe("What it cost then"),
+            quantity: z.number().int(),
+            can_order_now: z
+              .boolean()
+              .describe("False if the restaurant is closed or the dish no longer fits their food rules"),
+          }),
+        ),
+        total: rupees,
+      }),
+    )
+    .describe("The last 20 orders, newest first"),
+});
+
 export const orderOutput = z.object({
   order_id: z.string(),
   status,

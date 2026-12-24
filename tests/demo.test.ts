@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { guestUsage } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { mcpTokenExpiry } from "@/server/auth";
-import { countGuestMessage } from "@/server/guests";
+import { countGenieMessage } from "@/server/limits";
 import { request, sessionCookie } from "./helpers";
 
 beforeAll(async () => {
@@ -31,7 +31,7 @@ async function guest() {
   return { cookie, user, profile };
 }
 const refused = (user: Awaited<ReturnType<typeof guest>>["user"]) =>
-  countGuestMessage(user).then(
+  countGenieMessage(user).then(
     () => null,
     (error) => error.code,
   );
@@ -57,7 +57,7 @@ test("one address can start 30 demos a day, and others are not affected", async 
   expect((await demo()).status).toBe(201);
 });
 
-test("a guest can send 30 Genie messages, an account has no limit", async () => {
+test("a guest can send 30 Genie messages, and an account can send more", async () => {
   const { user } = await guest();
   for (let i = 0; i < 30; i++) expect(await refused(user)).toBeNull();
   expect(await refused(user)).toBe("guest_limit");

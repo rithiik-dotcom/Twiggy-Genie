@@ -7,14 +7,32 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
+import { replyLanguage } from "@/domain/language";
+import { orderNews } from "@/domain/order-news";
+import type { OrderStatus } from "@/domain/order-status";
 import { useShop } from "./shop";
 import { isTool, toolResult } from "./tool-trace";
 import { speak, stopSpeaking } from "./voice";
 
+/**
+ * A line Genie adds by itself when an order moves on, one for each order. It is
+ * not a chat message: the model never sees it, and it cannot come between a
+ * preview and its yes.
+ */
+export type News = {
+  orderId: string;
+  /** The message it is shown under. */
+  after: string;
+  status: OrderStatus;
+  text: string;
+};
+
 function useConversationState(userId: string) {
-  const { refresh } = useShop();
+  const { refresh, onStatusChange } = useShop();
+  const [news, setNews] = useState<News[]>([]);
   /** Only a spoken message gets a spoken reply. */
   const spoken = useRef(false);
   const saved = `genie-chat-${userId}`;
@@ -24,9 +42,7 @@ function useConversationState(userId: string) {
     onFinish: ({ message, messages, isAbort, isError }) => {
       save(saved, messages);
       if (!spoken.current || isAbort || isError) return;
-      const reply = message.parts
-        .map((part) => (part.type === "text" ? part.text : ""))
-        .join(" ");
+      const reply = textOf(message);
       if (reply.trim()) speak(reply);
     },
   });
@@ -39,6 +55,30 @@ function useConversationState(userId: string) {
     if (earlier) setMessages(earlier);
   }, [saved, setMessages]);
 
+  // Read only when an order changes, so a new message does not subscribe again.
+  const latest = useRef(messages);
+  useEffect(() => {
+    latest.current = messages;
+  }, [messages]);
+  useEffect(
+    () =>
+      onStatusChange((order) => {
+        const after = latest.current.at(-1)?.id;
+        const language = replyLanguage(
+          latest.current.filter(({ role }) => role === "user").map(textOf),
+        );
+        const text = orderNews(order.status, language, {
+          restaurant: order.restaurant.name,
+          minutesLeft: order.minutes_left,
+        });
+        // An empty chat stays empty. The cart panel shows the status there.
+        if (!after || !text) return;
+        const item = { orderId: order.order_id, after, status: order.status, text };
+        setNews((old) => [...old.filter(({ orderId }) => orderId !== item.orderId), item]);
+      }),
+    [onStatusChange],
+  );
+
   // Every finished tool call may have changed the cart or an order.
   const finishedCalls = messages
     .flatMap(({ parts }) => parts.filter(isTool))
@@ -49,6 +89,7 @@ function useConversationState(userId: string) {
 
   return {
     messages,
+    news,
     status,
     busy,
     error: chat.error,
@@ -69,10 +110,14 @@ function useConversationState(userId: string) {
       stopSpeaking();
       void stop();
       setMessages([]);
+      setNews([]);
       save(saved, []);
     },
   };
 }
+
+const textOf = ({ parts }: UIMessage) =>
+  parts.map((part) => (part.type === "text" ? part.text : "")).join(" ");
 
 /** This tab only, so a shared computer does not keep it after the tab closes. */
 function save(key: string, messages: UIMessage[]) {

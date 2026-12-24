@@ -88,11 +88,17 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | `auth_tokens`, `login_failures` | Only token hashes are stored. Browser and MCP tokens are separate kinds |
 | `restaurants`, `dishes` | The contest dataset. Every deploy imports it again |
 | `cart_items` | One cart per user, from one restaurant |
-| `guest_usage` | Counts demo starts and guest messages for 24 hours. Addresses are hashed |
+| `guest_usage` | Counts uses for every limit, for 24 hours. Addresses are hashed |
 | `confirmations` | What the user was shown, as a hash |
 | `orders`, `order_items` | Names and prices are copied, so later menu changes do not alter old orders. The demo payment choice and the user's own stars are on the order too, and only the web page reads them |
 
 **Order status is not stored.** It is calculated from the time the order was placed, the cooking time and the travel time. Serverless apps have no process that keeps running, so a background job could stop and leave an order stuck. A calculation cannot.
+
+## Who are you, and what may you do
+
+- **Authentication** is who you are. The website uses a session cookie that scripts cannot read, and assistants use a bearer token. Both are random, and only their hashes are stored.
+- **Authorization** is what you may do. Every query for a cart, order or confirmation includes the user id from the token, so another user's order looks like one that does not exist. The two kinds of token are kept apart: a web page cannot use your cookie on `/mcp`.
+- **Limits** stop one user, or many together, from running up the model's bill (`src/server/limits.ts`). Each use is saved before it is counted, so requests sent at the same moment cannot slip past.
 
 ## Main choices
 
@@ -102,10 +108,12 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | MCP without sessions | Any serverless instance can answer any request | The server cannot push messages to a client |
 | Random tokens instead of JWTs | Any token can be cancelled at once | One database lookup per request |
 | `gemini-3.5-flash-lite` first | Fast and about half a cent per conversation | Smaller models make more mistakes, so the rules are in code |
-| The cart panel asks for updates every 5 seconds | Simple and works on serverless | Status can be 5 seconds late |
+| Order updates as server-sent events | One plain HTTP answer that stays open, so it works on serverless. It ends after 100 seconds and the browser connects again | One open request for each page with an order on its way |
+| Limits counted in Postgres | No extra service such as Redis | Two short queries for each counted request |
 
 ## Testing
 
+- **On GitHub**, every push runs lint, types, tests and the build (`.github/workflows/checks.yml`).
 - **Tests** (`npm test`) run the real services and the real MCP server on an in-process Postgres. The language model is replaced by a script, including one that tries to order without a yes. `tests/traps.test.ts` tries tricks on the MCP server: every diet and allergy against all 3,000 dishes, odd spellings, price limits, made-up confirmation ids and all 8 restaurants with hidden instructions.
 - **Evals** (`npm run evals`) run the real model over the 40 sample intents. The checks use their own copy of the food rules, so a bug in the app cannot hide itself.
 

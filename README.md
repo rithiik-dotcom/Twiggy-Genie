@@ -6,6 +6,8 @@ Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
 It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [39 of the 40 sample intents](#evals) and broke no safety rule.
 
+[![Checks](https://github.com/rithiik-dotcom/Twiggy-Genie/actions/workflows/checks.yml/badge.svg)](https://github.com/rithiik-dotcom/Twiggy-Genie/actions/workflows/checks.yml)
+
 | Ask, or try the demo | Check the bill first | Follow the order |
 | --- | --- | --- |
 | ![Home page with a box to ask for food and a demo button](docs/home.png) | ![Checkout with the full bill and a demo payment choice](docs/checkout.png) | ![Order page with the status and a drawn delivery map](docs/tracking.png) |
@@ -99,9 +101,10 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-nine-rho.vercel.a
 | `preview_order` | Check the cart and return a `confirmation_id`. Takes an optional `max_total` |
 | `place_order` | Needs that `confirmation_id` |
 | `track_order` | Status of an order, or of the latest one |
+| `order_history` | Past orders, and the dish they order most |
 | `cancel_order` | Cancel before cooking starts |
 
-`update_cart` is our addition. The other eight are the contest's contract.
+`update_cart` and `order_history` are our additions. The other eight are the contest's contract.
 
 ## Guardrails
 
@@ -133,7 +136,7 @@ The cart is the same one everywhere, and checking out by hand uses the same prev
 
 The chat opens with ideas for the time of day in India, limited to dishes that are open and safe for you. A dish you have ordered at least twice comes first, as your usual.
 
-**Try the demo** on the home page needs no account. Each visitor gets a fresh user of their own: vegetarian, allergic to peanut, in Bengaluru. To protect the model's daily limit, guests can send 30 Genie messages each and 100 all together in 24 hours (`GUEST_MESSAGES_PER_DAY`), and one address can start 30 demos. Accounts have no such limit, and menus and checkout work for guests even after it.
+**Try the demo** on the home page needs no account. Each visitor gets a fresh user of their own: vegetarian, allergic to peanut, in Bengaluru. Menus and checkout keep working even after a [message limit](#limits).
 
 A menu row that differs only in size shows as one dish with choices. This happens on the page only. The API and the MCP tools return the dataset's rows as they are.
 
@@ -151,10 +154,26 @@ own style is always its final look and only an animation may hide it, so with
 move, scenes stop when they are off screen, and page changes use the browser's
 own view transitions.
 
+## Limits
+
+Genie's answers cost money, so there is a limit for one person and one for everybody together. The others stop scripts, and are far above normal use. A refused request gets status 429, with `Retry-After` in seconds. All limits are in `src/server/limits.ts`.
+
+| What | Limit |
+| --- | --- |
+| Genie messages, one account | 100 in 24 hours (`USER_MESSAGES_PER_DAY`) |
+| Genie messages, all accounts | 1,000 in 24 hours (`ALL_MESSAGES_PER_DAY`) |
+| Genie messages, one guest and all guests | 30 and 100 in 24 hours (`GUEST_MESSAGES_PER_DAY`) |
+| `/mcp` requests, one user | 300 a minute |
+| Test tokens, one address | 600 an hour |
+| New accounts and demos, one address | 30 of each in 24 hours |
+| Logins, one address | 100 in 15 minutes, and 10 wrong passwords for one email |
+
 ## Genie, the web chat
 
 Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.
 
+- **It remembers.** "My usual" and "the same as last time" look at your real past orders. Repeating an order still needs a preview and a yes, and a dish that no longer fits your food rules is not offered.
+- **It keeps you posted.** While an order is on its way, the server pushes each new status to the page, and the chat shows it in the language you were using.
 - **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
 - **Ask or act.** It acts when it knows what kind of food you want. It asks one short question when it does not ("something nice"), or when a reference points to nothing ("make it two" with an empty cart).
@@ -277,6 +296,7 @@ Not run in full yet.
 | `POST /api/mcp-token` | Create your MCP token. This cancels your old one |
 | `POST /api/orders` | Place the order with that `confirmation_id` |
 | `GET /api/orders`, `GET /api/orders/:id` | Your last 20 orders, or track one. The list takes `?include=extras` for the demo payment and your rating |
+| `GET /api/orders/events` | Your orders as server-sent events, again after each change, until none is on its way |
 | `PUT /api/orders/:id/rating` | `{"stars": 1 to 5}`, once the order is delivered |
 | `POST /api/orders/:id/cancel` | Cancel before cooking starts |
 
@@ -288,6 +308,7 @@ Errors look like `{"error": {"code": "...", "message": "..."}}`.
 
 - **Tokens are random strings, and only their hash is stored.** A leaked database gives nobody a working login, and any token can be cancelled by deleting its row. Browser sessions and MCP tokens are separate kinds, so one cannot be used as the other.
 - **Passwords use scrypt** with a random salt. Ten failed logins on an email pause it for 15 minutes.
+- **The browser gets strict rules** (`next.config.ts`): only our own files load, no other site can show ours in a frame, and only the microphone and location can be asked for. Scripts inside the page stay allowed, because Next.js needs them. React escapes all text.
 - **No profile means no profile.** We never assume a diet. A new user has none until they save one.
 - **Allergens we have no dish data for are never dropped.** The profile form rejects them. The test endpoint keeps them on the profile and returns a warning.
 - **The import checks every row.** An unknown allergen, diet type or city stops it, and nothing is saved.

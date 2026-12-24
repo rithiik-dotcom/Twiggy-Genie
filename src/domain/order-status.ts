@@ -6,6 +6,10 @@ export type OrderStatus =
   | "DELIVERED"
   | "CANCELLED";
 
+/** Still on its way, so its status will change. */
+export const isActive = ({ status }: { status: OrderStatus }) =>
+  status !== "DELIVERED" && status !== "CANCELLED";
+
 export type OrderTimes = {
   placedAt: Date;
   cancelledAt: Date | null;

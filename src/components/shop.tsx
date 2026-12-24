@@ -6,9 +6,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { isActive } from "@/domain/order-status";
 import type { viewCart } from "@/server/carts";
 import type { listOrdersForPage } from "@/server/orders";
 import { call } from "./api";
@@ -17,10 +19,10 @@ import { Dialog } from "./dialog";
 export type Cart = Awaited<ReturnType<typeof viewCart>>;
 export type Order = Awaited<ReturnType<typeof listOrdersForPage>>[number];
 
+/** Only used when the browser cannot keep the live connection. */
 const REFRESH_MS = 5000;
 
-export const isActive = ({ status }: Order) =>
-  status !== "DELIVERED" && status !== "CANCELLED";
+type StatusListener = (order: Order) => void;
 
 type Shop = {
   /** Null until the first load, or when it failed. */
@@ -30,6 +32,8 @@ type Shop = {
   /** Dishes with a change on its way to the server. */
   pending: ReadonlySet<string>;
   refresh: () => Promise<void>;
+  /** Calls back when a known order gets a new status. Returns how to stop. */
+  onStatusChange: (listener: StatusListener) => () => void;
   add: (dishId: string) => Promise<void>;
   setQuantity: (dishId: string, quantity: number) => Promise<void>;
 };
@@ -59,15 +63,32 @@ export function ShopProvider({
   /** A dish from another restaurant, waiting for the user to choose. */
   const [conflict, setConflict] = useState<{ dishId: string; message: string } | null>(null);
 
+  const statuses = useRef(new Map<string, Order["status"]>());
+  const listeners = useRef(new Set<StatusListener>());
+
+  const receive = useCallback((latest: Order[]) => {
+    setOrders(latest);
+    for (const order of latest) {
+      const before = statuses.current.get(order.order_id);
+      statuses.current.set(order.order_id, order.status);
+      if (before === undefined || before === order.status) continue;
+      for (const listener of listeners.current) listener(order);
+    }
+  }, []);
+  const onStatusChange = useCallback((listener: StatusListener) => {
+    listeners.current.add(listener);
+    return () => void listeners.current.delete(listener);
+  }, []);
+
   const refresh = useCallback(async () => {
     const [newCart, history] = await Promise.all([
       call<Cart>("GET", "/api/cart"),
       call<{ orders: Order[] }>("GET", "/api/orders?include=extras"),
     ]);
     if (newCart.data) setCart(newCart.data);
-    if (history.data) setOrders(history.data.orders);
+    if (history.data) receive(history.data.orders);
     setFailed(Boolean(newCart.error ?? history.error));
-  }, []);
+  }, [receive]);
 
   const active = orders?.some(isActive) ?? false;
   useEffect(() => {
@@ -76,12 +97,26 @@ export function ShopProvider({
     load();
     // Orders can also come from another assistant, so look again on return.
     window.addEventListener("focus", load);
-    const timer = active ? setInterval(load, REFRESH_MS) : undefined;
+    return () => window.removeEventListener("focus", load);
+  }, [refresh, hasProfile]);
+
+  // While an order is on its way, the server pushes every change.
+  useEffect(() => {
+    if (!active) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const updates = new EventSource("/api/orders/events");
+    updates.onmessage = ({ data }) => receive(JSON.parse(data).orders);
+    updates.onerror = () => {
+      // After a lost connection the browser tries again by itself. It gives up
+      // only when the server refused, and then we ask instead.
+      if (updates.readyState !== EventSource.CLOSED) return;
+      timer ??= setInterval(() => void refresh(), REFRESH_MS);
+    };
     return () => {
-      window.removeEventListener("focus", load);
+      updates.close();
       clearInterval(timer);
     };
-  }, [refresh, active, hasProfile]);
+  }, [active, receive, refresh]);
 
   const change = useCallback(
     async (dishId: string, method: "POST" | "PATCH", body: object) => {
@@ -106,10 +141,11 @@ export function ShopProvider({
       failed,
       pending,
       refresh,
+      onStatusChange,
       add: (dishId) => change(dishId, "POST", {}),
       setQuantity: (dishId, quantity) => change(dishId, "PATCH", { quantity }),
     }),
-    [cart, orders, failed, pending, refresh, change],
+    [cart, orders, failed, pending, refresh, onStatusChange, change],
   );
 
   return (

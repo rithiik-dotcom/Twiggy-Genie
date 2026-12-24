@@ -1,6 +1,7 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createMcpServer } from "@/mcp/server";
 import { findBearerUser } from "@/server/auth";
+import { countMcpCall } from "@/server/limits";
 
 // Browser-based MCP clients need these. Any origin is safe here, because a
 // request must carry a token and cookies are never read.
@@ -27,6 +28,12 @@ export async function POST(request: Request) {
   if (!user) {
     return rpcError(401, "Send a valid token as Authorization: Bearer <token>", {
       "WWW-Authenticate": "Bearer",
+    });
+  }
+  const wait = await countMcpCall(user.id);
+  if (wait !== null) {
+    return rpcError(429, `Too many requests. Try again in ${wait} seconds`, {
+      "Retry-After": String(wait),
     });
   }
   const transport = new WebStandardStreamableHTTPServerTransport({

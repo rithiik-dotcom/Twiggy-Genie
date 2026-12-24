@@ -1,14 +1,14 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import { ArrowUp, Languages, Mic, RotateCcw, Square, X } from "lucide-react";
+import { ArrowUp, Bike, ChefHat, House, Languages, Mic, RotateCcw, Square, ThumbsUp, X } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import { NO_BUTTON, YES_BUTTON } from "@/domain/language";
 import type { Suggestion } from "@/server/suggestions";
 import { DishArt } from "./art/dish-art";
 import { Genie } from "./art/genie";
-import { useConversation } from "./conversation";
+import { useConversation, type News } from "./conversation";
 import { MessageCards } from "./message-cards";
 import { nth, Words } from "./motion/text";
 import { isTool, ToolTrace, toolResult } from "./tool-trace";
@@ -70,6 +70,23 @@ function Message({ message, finished, last }: { message: UIMessage; finished: bo
   );
 }
 
+const NEWS_ICONS = {
+  ACCEPTED: ThumbsUp,
+  PREPARING: ChefHat,
+  OUT_FOR_DELIVERY: Bike,
+  DELIVERED: House,
+};
+
+function OrderNews({ status, text }: News) {
+  const Icon = NEWS_ICONS[status as keyof typeof NEWS_ICONS];
+  return (
+    <p className="from-left flex w-fit items-center gap-3 rounded-2xl bg-leaf-soft px-4 pt-2.5 pb-2 text-base text-leaf sm:ml-13">
+      <Icon className="size-5 shrink-0" aria-hidden="true" />
+      <span className="font-semibold">{text}</span>
+    </p>
+  );
+}
+
 function Welcome({
   greeting,
   goodFor,
@@ -126,7 +143,7 @@ export function Chat({
   /** Text to start the box with, such as what was typed on the home page. */
   ask: string;
 }) {
-  const { messages, status, busy, error, send, stop, clear, regenerate } = useConversation();
+  const { messages, news, status, busy, error, send, stop, clear, regenerate } = useConversation();
   const [draft, setDraft] = useState(ask);
   const [language, setLanguage] = useState<VoiceLanguage>("en-IN");
   const voice = useVoice((text) => send(text, true));
@@ -135,7 +152,7 @@ export function Chat({
 
   useEffect(() => {
     if (messages.length > 0) end.current?.scrollIntoView({ block: "end" });
-  }, [messages, status]);
+  }, [messages, news, status]);
 
   // Offer a one-tap yes while the last reply ends on an unanswered preview.
   const lastMessage = messages.at(-1);
@@ -177,7 +194,12 @@ export function Chat({
             <div className="space-y-6 py-5">
               <h1 className="sr-only">Chat with Genie</h1>
               {messages.map((message) => (
-                <Message key={message.id} message={message} finished={!busy || message !== lastMessage} last={message === lastMessage} />
+                <Fragment key={message.id}>
+                  <Message message={message} finished={!busy || message !== lastMessage} last={message === lastMessage} />
+                  {news.filter(({ after }) => after === message.id).map((item) => (
+                    <OrderNews key={`${item.orderId}-${item.status}`} {...item} />
+                  ))}
+                </Fragment>
               ))}
               {waiting && (
                 <p className="from-left flex items-center gap-1.5" role="status">

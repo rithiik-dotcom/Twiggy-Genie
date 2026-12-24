@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { withAsk } from "@/domain/ask";
+import { isActive } from "@/domain/order-status";
 import { PAYMENT_NAMES } from "@/domain/payment";
 import { DishArt } from "./art/dish-art";
 import { Genie } from "./art/genie";
@@ -9,7 +10,7 @@ import { nth } from "./motion/text";
 import { DeliveryMap } from "./delivery-map";
 import { CancelOrder, OrderProgress } from "./order-progress";
 import { RateOrder } from "./rate-order";
-import { isActive, useShop, type Order } from "./shop";
+import { useShop, type Order } from "./shop";
 
 const when = new Intl.DateTimeFormat("en-IN", {
   day: "numeric",
