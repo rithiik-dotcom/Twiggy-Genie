@@ -1,16 +1,6 @@
 import type { DynamicToolUIPart } from "ai";
 import { Check, ChevronDown, LoaderCircle, TriangleAlert } from "lucide-react";
-import type { z } from "zod";
-import type {
-  cartOutput,
-  menuOutput,
-  orderOutput,
-  previewOutput,
-  problemOutput,
-  scheduleOutput,
-  schedulePreviewOutput,
-  searchOutput,
-} from "@/mcp/schemas";
+import { errorText, stepFacts, type ToolOutputs } from "./step-facts";
 
 const LABELS: Record<string, [running: string, done: string]> = {
   search_restaurants: ["Searching restaurants", "Searched restaurants"],
@@ -28,19 +18,6 @@ const LABELS: Record<string, [running: string, done: string]> = {
   list_schedules: ["Looking at your schedules", "Looked at your schedules"],
   change_schedule: ["Changing the schedule", "Changed the schedule"],
   cancel_order: ["Cancelling the order", "Cancelled the order"],
-};
-
-export type ToolOutputs = {
-  search_restaurants: z.infer<typeof searchOutput>;
-  get_menu: z.infer<typeof menuOutput>;
-  view_cart: z.infer<typeof cartOutput>;
-  preview_order: z.infer<typeof previewOutput>;
-  place_order: z.infer<typeof orderOutput>;
-  track_order: z.infer<typeof orderOutput>;
-  cancel_order: z.infer<typeof orderOutput>;
-  report_problem: z.infer<typeof problemOutput>;
-  preview_schedule: z.infer<typeof schedulePreviewOutput>;
-  approve_schedule: z.infer<typeof scheduleOutput>;
 };
 
 type ToolResult = {
@@ -82,7 +59,7 @@ export function outputOf<Name extends keyof ToolOutputs>(
 }
 
 function summary(result: ToolResult) {
-  if (result.error) return result.error.message;
+  if (result.error) return errorText(result.error);
   if (result.total_restaurants !== undefined) {
     return `${result.total_restaurants} ${result.total_restaurants === 1 ? "match" : "matches"}`;
   }
@@ -97,7 +74,7 @@ function summary(result: ToolResult) {
     .join(", ");
 }
 
-/** What Genie did, one line per tool call. Each line opens to the raw data. */
+/** What Genie did, one line per tool call. Each line opens to the details in plain words. */
 export function ToolTrace({ part }: { part: DynamicToolUIPart }) {
   const result = toolResult(part);
   const [running, done] = LABELS[part.toolName] ?? [part.toolName, part.toolName];
@@ -116,9 +93,18 @@ export function ToolTrace({ part }: { part: DynamicToolUIPart }) {
         </span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 transition-transform group-open:rotate-180" />
       </summary>
-      <pre className="my-2 max-h-60 overflow-auto rounded-xl bg-surface p-3 font-mono text-[13px] leading-normal">
-        {JSON.stringify({ tool: part.toolName, input: part.input, result }, null, 2)}
-      </pre>
+      <dl className="my-2 grid max-h-72 gap-x-5 gap-y-2 overflow-y-auto rounded-xl bg-surface px-4 py-3 sm:grid-cols-[auto_1fr]">
+        {stepFacts(part.toolName, part.input, result).map(([name, ...lines], i) => (
+          <div key={i} className="sm:contents">
+            <dt className="font-medium text-ink">{name}</dt>
+            <dd className="min-w-0">
+              {lines.map((line, j) => (
+                <p key={j} className="wrap-break-word">{line}</p>
+              ))}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </details>
   );
 }

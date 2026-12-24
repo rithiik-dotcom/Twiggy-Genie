@@ -1,5 +1,5 @@
 import { Bike, CalendarClock, MapPin } from "lucide-react";
-import type { ToolOutputs } from "./tool-trace";
+import type { ToolOutputs } from "./step-facts";
 
 /** What the user says yes to: dishes, days, time window, address and highest price. */
 export function SchedulePlan({

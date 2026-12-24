@@ -6,7 +6,7 @@ import { DAY_KEYS, DAY_NAMES, indiaDate, WINDOW_MINUTES, type DayKey } from "@/d
 import { call } from "./api";
 import { SchedulePlan } from "./schedule-card";
 import { useShop } from "./shop";
-import type { ToolOutputs } from "./tool-trace";
+import type { ToolOutputs } from "./step-facts";
 
 type Plan = ToolOutputs["preview_schedule"];
 const REPEATS = { once: "Once", daily: "Every day", days: "Chosen days" };

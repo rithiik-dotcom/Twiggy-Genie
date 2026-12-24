@@ -9,7 +9,8 @@ import { CancelOrder, OrderProgress } from "./order-progress";
 import { Quantity } from "./quantity";
 import { SchedulePlan } from "./schedule-card";
 import { useShop } from "./shop";
-import { outputOf, type ToolOutputs } from "./tool-trace";
+import type { ToolOutputs } from "./step-facts";
+import { outputOf } from "./tool-trace";
 
 const MAX_DISHES = 6;
 

@@ -197,7 +197,7 @@ Genie's answers cost money, so there is a limit for one person and one for every
 
 ## Genie, the web chat
 
-Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.
+Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open to read in plain words what was done, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.
 
 - **It remembers.** "My usual" and "the same as last time" look at your real past orders. Repeating an order still needs a preview and a yes, and a dish that no longer fits your food rules is not offered.
 - **It handles a missing dish.** "One jeera rice was missing" makes it look up the order, ask if something is unclear, and report it. The refund comes from the server, is marked as a demo, and shows on the order.
