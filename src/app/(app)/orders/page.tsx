@@ -22,7 +22,7 @@ export default async function OrdersPage() {
             <h1 className="text-4xl leading-tight"><Words text="Your orders" /></h1>
             <div className="flex flex-wrap gap-2">
               <Link href="/wallet" className="button-secondary">
-                <Wallet className="size-4" aria-hidden="true" /> Wallet and refunds
+                <Wallet className="size-4" aria-hidden="true" /> <span>Wallet<span className="max-sm:hidden"> and refunds</span></span>
               </Link>
               <Link href="/orders/schedules" className="button-secondary">
                 <CalendarClock className="size-4" aria-hidden="true" /> My schedules

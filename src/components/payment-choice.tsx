@@ -77,6 +77,12 @@ export function PaymentChoice({
           })}
         </div>
       </fieldset>
+      {problem && (
+        <p role="alert" className="mt-3 text-base font-semibold text-chilli">
+          {problem}.{" "}
+          <Link href="/wallet" className="underline underline-offset-2">Open the wallet</Link>
+        </p>
+      )}
       {vouchers.length > 0 && (
         <fieldset className="mt-5" disabled={busy}>
           <legend className="font-semibold">Use a voucher</legend>
@@ -108,12 +114,6 @@ export function PaymentChoice({
             })}
           </div>
         </fieldset>
-      )}
-      {problem && (
-        <p role="alert" className="mt-3 text-base font-semibold text-chilli">
-          {problem}.{" "}
-          <Link href="/wallet" className="underline underline-offset-2">Open the wallet</Link>
-        </p>
       )}
       <p className="mt-3 rounded-xl bg-brand-soft px-3 pt-2.5 pb-2 text-base">
         This is a demo. No real money is taken, and we never ask for card or UPI details.

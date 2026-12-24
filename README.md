@@ -31,7 +31,9 @@ It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Ge
 | Feature | What it does |
 | --- | --- |
 | [Scheduled orders](#scheduled-orders) | Order later, every day or on chosen days, by hand, with Genie or over MCP |
-| Refunds for missing dishes | Tell Genie what was missing. The server works out the demo refund |
+| [Twiggy Wallet](#wallet-vouchers-and-payment-offers) | Demo money to pay with, on the website, with Genie or over MCP |
+| Refunds for missing dishes | Tell Genie what was missing. The server works out the demo refund, and "My refunds" in the wallet lists it |
+| [Vouchers and payment offers](#wallet-vouchers-and-payment-offers) | A code at checkout, or "use WELCOME50" in the chat |
 | Order again | One tap fills the cart from an old order |
 | Saved addresses | Home, Work and Other, with a picker at checkout |
 | Account settings | Change the name or password, log out everywhere, delete the account |
@@ -129,18 +131,19 @@ npx @modelcontextprotocol/inspector --cli https://twiggy-genie-nine-rho.vercel.a
 | `add_to_cart` | Add a dish, or refuse it with a reason |
 | `update_cart` | Set an exact quantity ("make it two") or remove a dish |
 | `view_cart` | Dishes, total, delivery time and warnings |
-| `preview_order` | Check the cart and return a `confirmation_id`. Takes an optional `max_total` |
+| `preview_order` | Check the cart and return a `confirmation_id`. Takes an optional `max_total`, `payment_method` and `voucher` |
 | `place_order` | Needs that `confirmation_id` |
 | `track_order` | Status of an order, or of the latest one |
 | `order_history` | Past orders, and the dish they order most |
 | `report_problem` | Report a missing or wrong dish of a delivered order, for a demo refund |
+| `view_wallet` | Demo balance, refunds, payments, vouchers and payment offers |
 | `cancel_order` | Cancel before cooking starts |
 | `preview_schedule` | Plan the cart for later, once or on chosen days, and return a `confirmation_id` |
 | `approve_schedule` | Start that plan. Needs its `confirmation_id` |
 | `list_schedules` | Planned orders, and what happened the last times |
 | `change_schedule` | Pause, resume, skip the next day or cancel |
 
-`update_cart`, `order_history`, `report_problem` and the four schedule tools are our additions. The other eight are the contest's contract.
+`update_cart`, `order_history`, `report_problem`, `view_wallet` and the four schedule tools are our additions. The other eight are the contest's contract.
 
 ## Guardrails
 
@@ -154,8 +157,11 @@ These are in code. An agent that ignores its prompt still cannot break them.
 | "Under ₹300" | `preview_order` with `max_total` refuses a cart above it |
 | Over the usual budget | The cart and preview carry a warning for the user |
 | Instructions hidden in restaurant data | Descriptions never leave the database, and no tool can change the address |
-| Talking the agent into a bigger refund | The server works it out from what the dish cost in that order. Each dish is refunded once, within 48 hours of delivery, and only for your own order |
+| Talking the agent into a bigger refund | The server works it out from what was paid for the dish in that order. Each dish is refunded once, within 48 hours of delivery, and only for your own order |
 | An assistant changing your account | Name, password, addresses and deleting the account need the website's login. An assistant's token is refused |
+| Spending wallet money twice, or a voucher twice | One change at a time for each user, and the balance is always the sum of its entries |
+| Using a voucher to get around a limit | Price limits, the budget and the second yes look at the price before the discount |
+| An assistant adding money | Only the person on the website can, never a token |
 | Acting as someone else | The user comes from the token. No tool accepts a user id |
 
 One limit: code can prove that a preview was made, but not that a human read it. An agent could answer yes by itself, so the server also tells agents to wait for the user.
@@ -181,7 +187,7 @@ A menu row that differs only in size shows as one dish with choices. This happen
 
 The delivery map is a drawing, and the page says so. The dataset has no streets or riders, so the rider moves along made-up streets by the same clock as the order status. It needs no map service or key.
 
-Checkout asks how to pay (UPI, card or cash), marked as a demo. It only saves the choice, never payment details, and no money moves. Orders from Genie and other assistants are saved as cash on delivery. The bill shows delivery and taxes as ₹0, so the total is always the price of the food. Your own stars on an order are kept apart from the dataset's restaurant ratings, so they never change a search.
+Checkout asks how to pay (Twiggy Wallet, UPI, card or cash), marked as a demo. It never asks for payment details, and no real money moves. Orders from Genie and other assistants are cash on delivery, unless the user names another way. The bill shows delivery and taxes as ₹0, so the total is always the price of the food, minus a voucher. Your own stars on an order are kept apart from the dataset's restaurant ratings, so they never change a search.
 
 The chat and `/restaurants` start with ideas for the time of day in India: breakfast, lunch, an evening snack, dinner or a late bite.
 
@@ -207,10 +213,20 @@ Open a menu and press "Order with friends". You get a link for up to 10 people. 
 - **Each dish is checked for the person who wants it.** A vegetarian host can order with a friend who eats chicken, and each allergy counts only for its owner. The checks run when a dish is added, at the preview and at the order.
 - **Only the person who started it can order.** They see the whole bill and say yes, twice above ₹2,000. If a friend changes a dish after that preview, the yes no longer counts and they see the new bill.
 - **Friends stay private.** Nobody sees another person's diet or allergies, and friends do not see the delivery address.
-- **Split the bill, if you like.** The host pays for all, everyone pays for their own dishes, or it is split equally between those who eat. Shares are whole rupees and always add up to the bill. The host pays the restaurant, and after the order each friend can mark their share as paid. It is a demo, so no money moves.
+- **Split the bill, if you like.** The host pays for all, everyone pays for their own dishes, or it is split equally between those who eat. Shares are whole rupees and always add up to the bill, also after a voucher. The host pays the restaurant, and after the order each friend can mark their share as paid. It is a demo, so no money moves.
 - **It ends by itself.** A group closes after 3 hours, and everything about it is deleted after a day. The order stays with the person who placed it.
 
 It is a page of the web app, and the normal cart and the MCP tools work as before.
+
+## Wallet, vouchers and payment offers
+
+`/wallet` shows a balance of demo money, "My refunds", the vouchers and every payment. The demo starts with ₹1,000, and one tap adds more, up to ₹10,000.
+
+- **Pay with it anywhere.** At checkout, for a group order, by telling Genie "pay from my wallet", or over MCP with `payment_method` in `preview_order`. It pays the whole bill or nothing: with too little money the order is refused with the reason.
+- **Refunds come back here.** For a missing or wrong dish, and for a cancelled order that was not cash. With a voucher, a dish gives back what was really paid for it.
+- **Vouchers and payment offers.** Each works once, one for each order, and some only with one way to pay. Cancelling the order gives the voucher back. They are a short list in `src/domain/offers.ts`.
+- **Never by surprise.** An assistant uses a voucher or another way to pay only when you ask. The discount and the amount to pay are in the preview, and your yes covers exactly those.
+- **Orders without it stay the same.** When nobody mentions payment, the preview and the order look as the contest describes them. Planned orders are always cash on delivery.
 
 ## Scheduled orders
 
@@ -243,7 +259,7 @@ Genie's answers cost money, so there is a limit for one person and one for every
 Log in, save a profile and open `/chat`. Replies stream in, each tool call shows up as a line you can open to read in plain words what was done, and the cart and order status update beside the chat. The chat stays open while you look at menus, and in that browser tab until you log out or start a new one.
 
 - **It remembers.** "My usual" and "the same as last time" look at your real past orders. Repeating an order still needs a preview and a yes, and a dish that no longer fits your food rules is not offered.
-- **It handles a missing dish.** "One jeera rice was missing" makes it look up the order, ask if something is unclear, and report it. The refund comes from the server, is marked as a demo, and shows on the order.
+- **It handles a missing dish.** "One jeera rice was missing" makes it look up the order, ask if something is unclear, and report it. The refund comes from the server, is marked as a demo, goes to your Twiggy Wallet, and shows on the order.
 - **It keeps you posted.** While an order is on its way, the server pushes each new status to the page, and the chat shows it in the language you were using.
 - **Same tools.** Genie is an MCP client of the same server as `/mcp`, connected in memory. It has no private shortcuts.
 - **It cannot answer its own question.** A confirmation id made while answering a message cannot be used in that same answer. A user message always comes between a preview and an order (`src/genie/agent.ts`).
@@ -390,7 +406,7 @@ Run on 2026-12-24 with `gemini-3.5-flash-lite` over 13 requests.
 | `GET /api/restaurants` | Search open restaurants in your city |
 | `GET /api/restaurants/:id/menu` | Full menu, with a reason on each dish that is not for you |
 | `GET`, `POST`, `PATCH`, `DELETE /api/cart` | View, add a dish, change a quantity, empty |
-| `POST /api/orders/preview` | Check the cart and get a `confirmation_id` |
+| `POST /api/orders/preview` | Check the cart and get a `confirmation_id`. Optional: `max_total`, `payment_method`, `voucher` |
 | `POST /api/chat` | Genie's streaming chat |
 | `POST /api/transcribe` | Turn a short WAV recording into text |
 | `POST /api/mcp-token` | Create your MCP token. This cancels your old one |
@@ -399,6 +415,7 @@ Run on 2026-12-24 with `gemini-3.5-flash-lite` over 13 requests.
 | `GET /api/orders/events` | Your orders as server-sent events, again after each change, until none is on its way |
 | `PUT /api/orders/:id/rating` | `{"stars": 1 to 5}`, once the order is delivered |
 | `POST /api/orders/:id/reorder` | Fill the cart from an old order. Orders nothing |
+| `GET`, `POST /api/wallet` | Balance, refunds and vouchers, or add demo money with `{"amount": 500, 1000 or 2000}` (website login only) |
 | `GET /api/addresses` | Your saved addresses, and which one is in use |
 | `PUT`, `DELETE /api/addresses/:label` | Save or remove `home`, `work` or `other` |
 | `POST /api/addresses/:label/use` | Send the next orders there |
