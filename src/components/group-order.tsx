@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { OrderStatus } from "@/domain/order-status";
+import { SPLITS, type Split } from "@/domain/split";
 import type { menuFor } from "@/server/catalogue";
 import type { viewGroup } from "@/server/groups";
 import { call } from "./api";
@@ -62,7 +63,7 @@ function ShareLink({ group }: { group: Group }) {
 function People({ group, onRemove }: { group: Group; onRemove: (id: string) => void }) {
   return (
     <ul className="mt-5 divide-y divide-line border-y border-line" aria-label="Who is in the order">
-      {group.people.map(({ member_id, name, is_host, is_you, items, total }) => (
+      {group.people.map(({ member_id, name, is_host, is_you, items, total, share, has_paid }) => (
         <li key={member_id ?? "host"} className="py-3">
           <div className="flex items-center justify-between gap-3">
             <p className="min-w-0 font-semibold break-words">
@@ -93,9 +94,83 @@ function People({ group, onRemove }: { group: Group; onRemove: (id: string) => v
               ))}
             </ul>
           )}
+          {group.split !== "host" && share > 0 && group.order?.status !== "CANCELLED" && (
+            <p className="flex justify-between gap-3 text-base font-semibold">
+              <span>
+                {is_you ? "You pay" : "Pays"}
+                {group.status === "ordered" && !is_host && (
+                  <span className={has_paid ? "text-leaf" : "font-normal text-muted"}>
+                    {has_paid ? ", paid" : ", not paid yet"}
+                  </span>
+                )}
+              </span>
+              <span className="tabular-nums">₹{share}</span>
+            </p>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+const SPLIT_CHOICES: Record<Split, { label: string; hint: string }> = {
+  host: { label: "I pay for all", hint: "Nobody owes you anything" },
+  own: { label: "Each their own", hint: "Everyone pays for their dishes" },
+  equal: { label: "Split equally", hint: "The same for everyone who eats" },
+};
+
+function SplitChoice({ split, onChange }: { split: Split; onChange: (split: Split) => void }) {
+  return (
+    <fieldset className="mb-4">
+      <legend className="font-semibold">Who pays?</legend>
+      <div className="mt-2 space-y-2">
+        {SPLITS.map((one) => (
+          <label key={one} className="choice w-full leading-snug">
+            <input type="radio" name="split" className="size-4 shrink-0 accent-accent" checked={split === one} onChange={() => onChange(one)} />
+            <span>
+              <span className="font-semibold">{SPLIT_CHOICES[one].label}</span>
+              <span className="block text-base">{SPLIT_CHOICES[one].hint}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 text-base text-muted">
+        {split !== "host" && "You pay the restaurant, and your friends pay you back. "}
+        This is a demo, so no real money moves.
+      </p>
+    </fieldset>
+  );
+}
+
+/** Before the order it can still change, and after it a friend can say "paid". */
+function YourShare({ group, onPaid }: { group: Group; onPaid: () => void }) {
+  const mine = group.people.find(({ is_you }) => is_you);
+  if (!mine || mine.is_host || group.status === "closed") return null;
+  if (group.order?.status === "CANCELLED") return null;
+  const how = {
+    host: `${group.host_name} pays for everyone.`,
+    own: "Everyone pays for their own dishes.",
+    equal: "The bill is split equally between everyone who eats.",
+  }[group.split];
+  return (
+    <div className="mb-4 rounded-xl border border-line px-4 pt-3 pb-3">
+      <p className="flex justify-between text-lg font-bold">
+        <span>Your share</span>
+        <span className="tabular-nums">₹{mine.share}</span>
+      </p>
+      <p className="text-base text-muted">{how}</p>
+      {group.status === "ordered" && mine.share > 0 &&
+        (mine.has_paid ? (
+          <p role="status" className="mt-1 font-semibold text-leaf">Marked as paid</p>
+        ) : (
+          <>
+            <button type="button" className="button mt-3 w-full" onClick={onPaid}>
+              I paid {group.host_name} ₹{mine.share}
+            </button>
+            <p className="mt-2 text-base text-muted">This is a demo, so no real money moves.</p>
+          </>
+        ))}
+    </div>
   );
 }
 
@@ -215,6 +290,7 @@ export function GroupOrder({
             <span className="tabular-nums">₹{group.total}</span>
           </p>
         </div>
+        <YourShare group={group} onPaid={() => void send("POST", "/paid")} />
         {status === "open" && !you.is_host && (
           <p className="rounded-xl bg-brand-soft px-4 pt-3 pb-2 text-base">
             Add your dishes below. {group.host_name} places the order when everybody is ready.
@@ -222,6 +298,7 @@ export function GroupOrder({
         )}
         {status === "open" && you.is_host && (
           <>
+            <SplitChoice split={group.split} onChange={(split) => void send("PUT", "/split", { split })} />
             <GroupCheckout groupId={group.group_id} onOrdered={refresh} />
             <div className="mt-1 text-center">
               {asking ? (

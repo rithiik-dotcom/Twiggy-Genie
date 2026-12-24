@@ -17,6 +17,7 @@ import { ADDRESS_LABELS } from "../domain/addresses";
 import { DIETS, VEG_TYPES } from "../domain/food";
 import { PROBLEMS } from "../domain/order-problems";
 import { DAY_KEYS } from "../domain/schedule";
+import { SPLITS } from "../domain/split";
 import { DEFAULT_PAYMENT, PAYMENT_METHODS } from "../domain/payment";
 
 export const dietEnum = pgEnum("diet", DIETS);
@@ -353,6 +354,7 @@ export const groupOrders = pgTable(
       .references(() => restaurants.id),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     closedAt: timestamp("closed_at", { withTimezone: true }),
+    split: text("split", { enum: SPLITS }).notNull().default("host"),
     /** Set once, when the host has ordered. */
     orderId: text("order_id").references(() => orders.id, { onDelete: "set null" }),
     createdAt: createdAt(),
@@ -370,6 +372,8 @@ export const groupMembers = pgTable(
       .references(() => groupOrders.id, { onDelete: "cascade" }),
     /** Hash of a random cookie, because a friend needs no account. */
     browserHash: text("browser_hash").notNull(),
+    /** When the friend said that they paid the host back. Demo only. */
+    paidAt: timestamp("paid_at", { withTimezone: true }),
     name: text("name").notNull(),
     diet: dietEnum("diet").notNull(),
     allergens: text("allergens").array().notNull(),

@@ -6,6 +6,7 @@ import { getDb, type Db } from "@/db/client";
 import { dishes, groupItems, groupMembers, groupOrders, restaurants, users } from "@/db/schema";
 import { dishProblem } from "@/domain/dish-rules";
 import { dietInput, knownAllergens } from "@/domain/profile";
+import { shares, SPLITS } from "@/domain/split";
 import { findSessionUser, hashToken } from "./auth";
 import { lineProblem, lockUser, summarise } from "./carts";
 import { menuFor } from "./catalogue";
@@ -37,6 +38,7 @@ export const joinGroupInput = z.object({
   diet: dietInput,
   allergens: knownAllergens,
 });
+export const splitInput = z.object({ split: z.enum(SPLITS) });
 export const groupDishInput = z.object({
   dish_id: z.string().max(20),
   quantity: z.number().int().min(0).max(MAX_PORTIONS_EACH),
@@ -123,6 +125,17 @@ async function loadLines(db: Db, groupId: string) {
     .orderBy(asc(groupItems.id));
 }
 
+/** Everybody with what they ordered and what they pay. The host comes first. */
+function billOf(group: Group, hostName: string, members: Member[], lines: Awaited<ReturnType<typeof loadLines>>) {
+  const people = [{ id: null, name: hostName, paidAt: null }, ...members].map(({ id, name, paidAt }) => {
+    const mine = lines.filter(({ memberId }) => memberId === id);
+    const total = mine.reduce((sum, { dish, quantity }) => sum + dish.price * quantity, 0);
+    return { id, name, paidAt, lines: mine, total };
+  });
+  const parts = shares(group.split, people.map(({ total }) => total));
+  return people.map((person, i) => ({ ...person, share: parts[i] }));
+}
+
 /** Friends' names and food rules are personal, so nothing is kept for long. */
 export const removeOldGroups = () =>
   getDb()
@@ -185,9 +198,8 @@ export async function viewGroup(groupId: string, visitor: Visitor) {
       .where(eq(users.id, group.hostId)),
   ]);
   const you = findPerson(group, members, visitor);
-  const people = [{ id: null, name: names.host }, ...members].map(({ id, name }) => {
-    const mine = lines.filter(({ memberId }) => memberId === id);
-    return {
+  const people = billOf(group, names.host, members, lines).map(
+    ({ id, name, lines: mine, total, share, paidAt }) => ({
       member_id: id,
       name,
       is_host: id === null,
@@ -199,15 +211,18 @@ export async function viewGroup(groupId: string, visitor: Visitor) {
         quantity,
         line_total: dish.price * quantity,
       })),
-      total: summarise(mine, host).total,
-    };
-  });
+      total,
+      share,
+      has_paid: paidAt !== null,
+    }),
+  );
   const order = you && group.orderId ? await trackOrder(group.hostId, group.orderId) : null;
   return {
     group_id: group.id,
     restaurant: { id: group.restaurantId, name: names.restaurant },
     host_name: names.host,
     status: statusOf(group),
+    split: group.split,
     expires_at: group.expiresAt.toISOString(),
     you: you && { name: you.member?.name ?? names.host, is_host: you.member === null },
     /** Only for people who joined. */
@@ -333,8 +348,32 @@ export async function closeGroup(groupId: string, hostId: string) {
   return viewGroup(groupId, { userId: hostId });
 }
 
+/** The host decides how the bill is shared, and everybody sees it. */
+export async function setSplit(groupId: string, hostId: string, { split }: z.output<typeof splitInput>) {
+  await getDb().transaction(async (tx) => {
+    const group = await lockOpenGroup(tx, groupId);
+    requireHost(group, hostId);
+    await tx.update(groupOrders).set({ split }).where(eq(groupOrders.id, groupId));
+  });
+  return viewGroup(groupId, { userId: hostId });
+}
+
+/** A friend says that they paid the host back. Demo only: no money moves. */
+export async function markPaid(groupId: string, visitor: Visitor) {
+  const db = getDb();
+  const group = await findGroup(db, groupId);
+  const { member } = requirePerson(group, await membersOf(db, groupId), visitor);
+  const { people, order } = await viewGroup(groupId, visitor);
+  const share = people.find(({ is_you }) => is_you)?.share ?? 0;
+  if (!member || share === 0 || !order || order.status === "CANCELLED") {
+    throw new HttpError(409, "nothing_to_pay", "There is nothing for you to pay");
+  }
+  await db.update(groupMembers).set({ paidAt: new Date() }).where(eq(groupMembers.id, member.id));
+  return viewGroup(groupId, visitor);
+}
+
 /** Checks every dish against the person who wants it, and adds them up. */
-async function loadBasket(tx: Db, hostId: string, groupId: string): Promise<Basket> {
+async function loadBasket(tx: Db, hostId: string, groupId: string) {
   const group = await lockOpenGroup(tx, groupId);
   requireHost(group, hostId);
   const host = await requireProfile(hostId, tx);
@@ -365,15 +404,17 @@ async function loadBasket(tx: Db, hostId: string, groupId: string): Promise<Bask
   const { address, lat, lng } = host;
   const wanted = lines.map(({ memberId, dish, quantity }) => [memberId, dish.id, quantity, dish.price]);
   const hash = createHash("sha256")
-    .update(JSON.stringify(["group", groupId, wanted.map(String).sort(), address, lat, lng]))
+    .update(JSON.stringify(["group", groupId, group.split, wanted.map(String).sort(), address, lat, lng]))
     .digest("hex");
-  return { cart: { ...cart, restaurant, etaMinutes }, address, hash };
+  const basket: Basket = { cart: { ...cart, restaurant, etaMinutes }, address, hash };
+  return { ...basket, group, members, lines };
 }
 
 export async function previewGroup(groupId: string, hostId: string) {
   return getDb().transaction(async (tx) => {
     await lockUser(tx, hostId);
-    const { cart, address, hash } = await loadBasket(tx, hostId, groupId);
+    const { cart, address, hash, group, members, lines } = await loadBasket(tx, hostId, groupId);
+    const [host] = await tx.select({ name: users.name }).from(users).where(eq(users.id, hostId));
     return {
       ...(await issueConfirmation(tx, hostId, hash, 1)),
       needs_second_confirmation: cart.total > SECOND_CONFIRMATION_ABOVE,
@@ -386,6 +427,10 @@ export async function previewGroup(groupId: string, hostId: string) {
         line_total: dish.price * quantity,
       })),
       total: cart.total,
+      split: group.split,
+      shares: billOf(group, host.name, members, lines)
+        .filter(({ share }) => share > 0)
+        .map(({ id, name, share }) => ({ member_id: id, name, share })),
       eta_minutes: cart.etaMinutes,
       address,
     };

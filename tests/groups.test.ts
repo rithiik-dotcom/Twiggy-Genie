@@ -3,11 +3,14 @@ import { afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getDb } from "@/db/client";
 import { dishes, groupOrders, profiles } from "@/db/schema";
 import { seed } from "@/db/seed";
+import { shares, SPLITS } from "@/domain/split";
 import { GET as view } from "@/app/api/groups/[id]/route";
 import { POST as join } from "@/app/api/groups/[id]/join/route";
 import { PUT as setDish } from "@/app/api/groups/[id]/dishes/route";
 import { POST as preview } from "@/app/api/groups/[id]/preview/route";
 import { POST as order } from "@/app/api/groups/[id]/order/route";
+import { PUT as setSplit } from "@/app/api/groups/[id]/split/route";
+import { POST as paid } from "@/app/api/groups/[id]/paid/route";
 import { POST as close } from "@/app/api/groups/[id]/close/route";
 import { DELETE as removeMember } from "@/app/api/groups/[id]/members/[memberId]/route";
 import { POST as start } from "@/app/api/groups/route";
@@ -213,4 +216,52 @@ test("starting again at the same restaurant opens the same group", async () => {
   const mumbai = await newUser({ city: "Mumbai" });
   const refused = await start(request("POST", { token: mumbai.token, body: { restaurant_id: "R001" } }));
   expect((await refused.json()).error.code).toBe("out_of_area");
+});
+
+test("shares always add up to the bill, and who eats nothing pays nothing", () => {
+  expect(shares("host", [100, 250, 0])).toEqual([350, 0, 0]);
+  expect(shares("own", [100, 250, 0])).toEqual([100, 250, 0]);
+  expect(shares("equal", [100, 0, 250, 150])).toEqual([167, 0, 167, 166]);
+  expect(shares("equal", [0, 0])).toEqual([0, 0]);
+  for (const split of SPLITS) {
+    for (let people = 1; people <= 10; people++) {
+      const totals = Array.from({ length: people }, (_, i) => (i * 137) % 401);
+      const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+      expect(sum(shares(split, totals))).toBe(sum(totals));
+    }
+  }
+});
+
+test("the host picks the split, and friends mark their share as paid", async () => {
+  const dish = await safe();
+  const ravi = await friend("Ravi");
+  await friend("Asha");
+  await add(host.cookie, dish.id);
+  await add(ravi, dish.id, 2);
+  const split = (cookie: string | undefined, value: string) => send(setSplit, "PUT", cookie, { split: value });
+  const of = (data: { people: { share: number }[] }) => data.people.map(({ share }) => share);
+
+  expect(of((await send(view, "GET", ravi)).data)).toEqual([3 * dish.price, 0, 0]);
+  expect((await split(ravi, "own")).status).toBe(401);
+  expect((await split(sessionCookie(await demo(request("POST"))), "own")).code).toBe("host_only");
+  expect((await split(host.cookie, "someone")).code).toBe("invalid_input");
+  expect(of((await split(host.cookie, "own")).data)).toEqual([dish.price, 2 * dish.price, 0]);
+
+  // The yes also covers how the bill is shared.
+  const old = await send(preview, "POST", host.cookie);
+  const equal = (await split(host.cookie, "equal")).data;
+  expect(of(equal).reduce((a, b) => a + b)).toBe(3 * dish.price);
+  expect((await send(order, "POST", host.cookie, old.data)).code).toBe("cart_changed");
+
+  expect((await send(paid, "POST", ravi)).code).toBe("nothing_to_pay");
+  const shown = await send(preview, "POST", host.cookie);
+  expect(shown.data.shares.map(({ name }: { name: string }) => name)).toEqual(["Guest", "Ravi"]);
+  const placed = await send(order, "POST", host.cookie, shown.data);
+  expect(placed.data.total).toBe(3 * dish.price);
+  expect((await split(host.cookie, "own")).code).toBe("group_closed");
+  expect((await send(paid, "POST", host.cookie)).code).toBe("nothing_to_pay");
+  expect((await send(paid, "POST")).code).toBe("join_first");
+  expect((await send(paid, "POST", ravi)).status).toBe(200);
+  const seen = (await send(view, "GET", host.cookie)).data.people;
+  expect(seen.map(({ has_paid }: { has_paid: boolean }) => has_paid)).toEqual([false, true, false]);
 });

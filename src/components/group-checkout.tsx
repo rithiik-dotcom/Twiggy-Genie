@@ -79,6 +79,22 @@ export function GroupCheckout({ groupId, onOrdered }: { groupId: string; onOrder
             <>
               <p className="mb-3 font-semibold">{preview.restaurant.name}</p>
               <Bill {...preview} warnings={[]} />
+              {preview.split !== "host" && (
+                <div className="mt-5 border-t border-line pt-4 text-base">
+                  <p className="font-semibold">
+                    {preview.split === "equal" ? "Split equally" : "Each pays for their own dishes"}
+                  </p>
+                  <ul className="mt-1">
+                    {preview.shares.map(({ member_id, name, share }) => (
+                      <li key={member_id ?? "host"} className="flex justify-between gap-4">
+                        <span>{member_id ? name : `${name} (you)`}</span>
+                        <span className="tabular-nums">₹{share}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-muted">You pay the whole bill now, and your friends pay you back.</p>
+                </div>
+              )}
               <PaymentChoice payment={payment} setPayment={setPayment} />
             </>
           )}

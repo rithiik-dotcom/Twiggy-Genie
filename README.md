@@ -207,6 +207,7 @@ Open a menu and press "Order with friends". You get a link for up to 10 people. 
 - **Each dish is checked for the person who wants it.** A vegetarian host can order with a friend who eats chicken, and each allergy counts only for its owner. The checks run when a dish is added, at the preview and at the order.
 - **Only the person who started it can order.** They see the whole bill and say yes, twice above ₹2,000. If a friend changes a dish after that preview, the yes no longer counts and they see the new bill.
 - **Friends stay private.** Nobody sees another person's diet or allergies, and friends do not see the delivery address.
+- **Split the bill, if you like.** The host pays for all, everyone pays for their own dishes, or it is split equally between those who eat. Shares are whole rupees and always add up to the bill. The host pays the restaurant, and after the order each friend can mark their share as paid. It is a demo, so no money moves.
 - **It ends by itself.** A group closes after 3 hours, and everything about it is deleted after a day. The order stays with the person who placed it.
 
 It is a page of the web app, and the normal cart and the MCP tools work as before.
@@ -410,6 +411,8 @@ Run on 2026-12-24 with `gemini-3.5-flash-lite` over 13 requests.
 | `POST /api/groups/:id/join` | Join with `name`, `diet` and `allergens`. Sets a cookie, needs no account |
 | `PUT /api/groups/:id/dishes` | Set how many of a dish you want. 0 removes it |
 | `DELETE /api/groups/:id/members/:memberId` | Remove a friend (host only) |
+| `PUT /api/groups/:id/split` | `{"split": "host", "own" or "equal"}` (host only) |
+| `POST /api/groups/:id/paid` | A friend marks their share as paid (demo) |
 | `POST /api/groups/:id/close` | Close it without ordering (host only) |
 | `POST /api/groups/:id/preview`, `POST /api/groups/:id/order` | Check and place it (host only), like a normal order |
 | `POST /api/schedules/preview` | Plan the cart for later: `time`, and `date` or `days`, and an optional `max_total` |

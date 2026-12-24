@@ -57,6 +57,13 @@
       "when": 1798098733485,
       "tag": "0007_group_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798104134500,
+      "tag": "0008_group_split",
+      "breakpoints": true
     }
   ]
 }
