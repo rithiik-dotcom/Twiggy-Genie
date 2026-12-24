@@ -1,7 +1,8 @@
 import { Clock, MapPin, TriangleAlert } from "lucide-react";
 import type { Cart } from "./shop";
 
-type BillProps = Pick<Cart, "items" | "total" | "eta_minutes" | "warnings"> & {
+type BillProps = Pick<Cart, "total" | "eta_minutes" | "warnings"> & {
+  items: Omit<Cart["items"][number], "problem">[];
   address?: string;
 };
 

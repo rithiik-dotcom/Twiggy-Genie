@@ -93,6 +93,16 @@ const PER_ADDRESS = {
     windowMs: 15 * MINUTE_MS,
     message: "Too many logins from here. Try again in 15 minutes",
   },
+  group_join: {
+    max: 60,
+    windowMs: HOUR_MS,
+    message: "Too many people joined group orders from here. Try again later",
+  },
+  group_view: {
+    max: 600,
+    windowMs: HOUR_MS,
+    message: "Too many requests from here. Try again later",
+  },
   eval_token: {
     max: 600,
     windowMs: HOUR_MS,

@@ -47,6 +47,15 @@ A scheduled order has nobody there to say yes, so the yes comes earlier and cove
 - **The order and that row are saved together.** If something breaks halfway, neither exists and the next check tries again.
 - **The timer needs no secret.** Vercel calls the function privately (`vercel.json`), and it only does what is due.
 
+## Group orders
+
+Friends fill one order from a shared link (`src/server/groups.ts`). It does not touch the host's own cart.
+
+- **The link is the way in, and a cookie says who you are.** The link holds a random id. Joining gives the browser its own random key, and only its hash is stored. A friend can change only their own dishes.
+- **One order, several sets of food rules.** Each line belongs to a person and is checked with that person's diet and allergies. The host's address decides delivery.
+- **The same confirmation code places it.** `placeConfirmed` in `src/server/orders.ts` is shared by normal and group orders. The hash also covers the group and who wants what, so any change after the preview cancels the yes, and an id for a cart never works for a group.
+- **The page asks for news every 4 seconds.** That is simpler than a live connection for a list that lasts a few minutes.
+
 ## How Genie decides to ask or act
 
 The rule is in the prompt (`src/genie/agent.ts`), because judging what somebody means is what the model is good at:
@@ -101,6 +110,7 @@ The model still has to pass the user's price limit as `max_total`. If it forgets
 | `cart_items` | One cart per user, from one restaurant |
 | `guest_usage` | Counts uses for every limit, for 24 hours. Addresses are hashed |
 | `confirmations` | What the user was shown, as a hash |
+| `group_orders`, `group_members`, `group_items` | Shared orders, deleted after a day. The food rules of friends are stored here only |
 | `schedules`, `schedule_items`, `schedule_runs` | Planned orders with the approved address and highest price, and the result of each planned moment |
 | `orders`, `order_items` | Names and prices are copied, so later menu changes do not alter old orders. The demo payment choice and the user's own stars are on the order too, and only the web page reads them |
 

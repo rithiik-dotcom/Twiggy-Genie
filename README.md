@@ -12,6 +12,37 @@ It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Ge
 | --- | --- | --- |
 | ![Home page with a box to ask for food and a demo button](docs/home.png) | ![Checkout with the full bill and a demo payment choice](docs/checkout.png) | ![Order page with the status and a drawn delivery map](docs/tracking.png) |
 
+## Beyond the core brief
+
+**From the brief's optional list, all built:**
+
+| Feature | Where to see it |
+| --- | --- |
+| Visible steps | Open any step in Genie's chat to read what it did |
+| Order memory | Ask Genie for "my usual" |
+| Live tracking | Order something: the page and the chat follow it by themselves |
+| Voice | The microphone in the chat |
+| Hindi and Hinglish | "kuch teekha 300 ke andar" |
+| Ideas by time of day | The suggestions on an empty chat |
+| [Group orders](#group-orders) | "Order with friends" on a restaurant's menu |
+
+**Our own additions, which the brief did not ask for:**
+
+| Feature | What it does |
+| --- | --- |
+| [Scheduled orders](#scheduled-orders) | Order later, every day or on chosen days, by hand, with Genie or over MCP |
+| Refunds for missing dishes | Tell Genie what was missing. The server works out the demo refund |
+| Order again | One tap fills the cart from an old order |
+| Saved addresses | Home, Work and Other, with a picker at checkout |
+| Account settings | Change the name or password, log out everywhere, delete the account |
+| Backup models | When Gemini fails or reaches its limit, Genie goes on with another model |
+| [Limits](#limits) | For each person and for everybody together, so nobody can run up the bill |
+| Demo without an account | One tap, with sample past orders |
+| Connect page | Makes the settings file for Claude Desktop or Cursor |
+| Menu search and filters, a drawn delivery map, order stars | On the menu and orders pages |
+| Dark mode and five colours | The palette button |
+| Browser protection and automatic checks | Strict security headers, and lint, types, tests and build on every push |
+
 ## Run it locally
 
 You need Node 22+ and a Postgres database (local, or a free one on [Neon](https://neon.tech)).
@@ -168,6 +199,17 @@ own style is always its final look and only an animation may hide it, so with
 "reduce motion" on, everything simply shows. Only position, size and opacity
 move, scenes stop when they are off screen, and page changes use the browser's
 own view transitions.
+
+## Group orders
+
+Open a menu and press "Order with friends". You get a link for up to 10 people. Friends open it, give a name, a diet and allergies, and add their own dishes. They need no account, and everybody sees the shared order grow.
+
+- **Each dish is checked for the person who wants it.** A vegetarian host can order with a friend who eats chicken, and each allergy counts only for its owner. The checks run when a dish is added, at the preview and at the order.
+- **Only the person who started it can order.** They see the whole bill and say yes, twice above ₹2,000. If a friend changes a dish after that preview, the yes no longer counts and they see the new bill.
+- **Friends stay private.** Nobody sees another person's diet or allergies, and friends do not see the delivery address.
+- **It ends by itself.** A group closes after 3 hours, and everything about it is deleted after a day. The order stays with the person who placed it.
+
+It is a page of the web app, and the normal cart and the MCP tools work as before.
 
 ## Scheduled orders
 
@@ -334,6 +376,13 @@ Not run in full yet.
 | `POST /api/account/password` | Change the password. Ends all other access |
 | `POST /api/account/logout-everywhere` | End all other logins and assistant tokens |
 | `POST /api/orders/:id/cancel` | Cancel before cooking starts |
+| `POST /api/groups` | Start a group order from a `restaurant_id` |
+| `GET /api/groups/:id` | The group, as far as you may see it |
+| `POST /api/groups/:id/join` | Join with `name`, `diet` and `allergens`. Sets a cookie, needs no account |
+| `PUT /api/groups/:id/dishes` | Set how many of a dish you want. 0 removes it |
+| `DELETE /api/groups/:id/members/:memberId` | Remove a friend (host only) |
+| `POST /api/groups/:id/close` | Close it without ordering (host only) |
+| `POST /api/groups/:id/preview`, `POST /api/groups/:id/order` | Check and place it (host only), like a normal order |
 | `POST /api/schedules/preview` | Plan the cart for later: `time`, and `date` or `days`, and an optional `max_total` |
 | `GET`, `POST /api/schedules` | List the plans, or start the one with that `confirmation_id` |
 | `PATCH /api/schedules/:id` | `{"action": "pause", "resume", "skip_next" or "cancel"}` |

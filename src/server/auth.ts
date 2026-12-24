@@ -14,7 +14,7 @@ const LIFETIME_MS = { session: 7 * DAY_MS, mcp: 30 * DAY_MS };
 type TokenKind = keyof typeof LIFETIME_MS;
 export type AuthUser = { id: string; name: string; email: string | null };
 
-const hashToken = (token: string) =>
+export const hashToken = (token: string) =>
   createHash("sha256").update(token).digest("hex");
 
 /** Returns the token once. The database only ever holds its hash. */
@@ -92,6 +92,12 @@ export async function requireUser(request: NextRequest): Promise<AuthUser> {
   if (!user) throw new HttpError(401, "unauthorized", "Please log in");
   await countWebRequest(user.id);
   return user;
+}
+
+/** The account in this browser, for pages that work without one too. */
+export async function findSessionUser(request: NextRequest) {
+  const cookie = request.cookies.get(SESSION_COOKIE)?.value;
+  return cookie ? findUserByToken(cookie, "session") : undefined;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { ADDRESS_LABELS } from "../domain/addresses";
@@ -336,4 +337,62 @@ export const scheduleRuns = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.scheduleId, t.plannedFor] })],
+);
+
+/** Friends filling one order from a shared link. The id is the secret in it. */
+export const groupOrders = pgTable(
+  "group_orders",
+  {
+    id: text("id").primaryKey(),
+    /** The only one who can order, and whose address it goes to. */
+    hostId: uuid("host_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id")
+      .notNull()
+      .references(() => restaurants.id),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Set once, when the host has ordered. */
+    orderId: text("order_id").references(() => orders.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("group_orders_host_idx").on(t.hostId)],
+);
+
+/** The host has no row. Their food rules are always read from their profile. */
+export const groupMembers = pgTable(
+  "group_members",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groupOrders.id, { onDelete: "cascade" }),
+    /** Hash of a random cookie, because a friend needs no account. */
+    browserHash: text("browser_hash").notNull(),
+    name: text("name").notNull(),
+    diet: dietEnum("diet").notNull(),
+    allergens: text("allergens").array().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique("group_members_browser").on(t.groupId, t.browserHash)],
+);
+
+export const groupItems = pgTable(
+  "group_items",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groupOrders.id, { onDelete: "cascade" }),
+    /** Empty for the host's own dishes. */
+    memberId: uuid("member_id").references(() => groupMembers.id, { onDelete: "cascade" }),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id),
+    quantity: integer("quantity").notNull(),
+  },
+  (t) => [
+    unique("group_items_person_dish").on(t.groupId, t.memberId, t.dishId).nullsNotDistinct(),
+  ],
 );

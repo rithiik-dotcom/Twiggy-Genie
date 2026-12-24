@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CartPanel } from "@/components/cart-panel";
 import { Rating } from "@/components/food-marks";
+import { StartGroup } from "@/components/start-group";
 import { RestaurantArt } from "@/components/menu-hero";
 import { BACK, Page } from "@/components/motion/page";
 import { nth, Words } from "@/components/motion/text";
@@ -55,6 +56,8 @@ export default async function MenuPage({ params }: PageProps<"/restaurants/[id]"
                   : `This restaurant is in ${restaurant.city} and does not deliver to ${profile.city}.`}
               </p>
             )}
+
+            {canOrder && <StartGroup restaurantId={restaurant.id} />}
 
             <Menu dishes={byRating} canOrder={canOrder} />
           </div>

@@ -38,7 +38,8 @@ type Shop = {
   setQuantity: (dishId: string, quantity: number) => Promise<void>;
 };
 
-const ShopContext = createContext<Shop | null>(null);
+/** A group order gives the menus its own small cart through this. */
+export const ShopContext = createContext<Shop | null>(null);
 
 export function useShop() {
   const shop = useContext(ShopContext);

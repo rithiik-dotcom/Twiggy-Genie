@@ -229,8 +229,11 @@ async function findClosed(city: string, query: string) {
 }
 
 /** The full menu. Dishes the user cannot have say why. */
-export async function getMenu(userId: string, restaurantId: string) {
-  const profile = await requireProfile(userId);
+export const getMenu = async (userId: string, restaurantId: string) =>
+  menuFor(await requireProfile(userId), restaurantId);
+
+/** The menu for anyone's food rules, such as a friend's in a group order. */
+export async function menuFor(profile: Profile, restaurantId: string) {
   const db = getDb();
   const [restaurant] = await db
     .select()

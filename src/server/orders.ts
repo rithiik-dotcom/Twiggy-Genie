@@ -105,8 +105,21 @@ export async function loadOrderableCart(tx: Db, userId: string, profile: Profile
   return { ...cart, restaurant, etaMinutes };
 }
 
+/** An order that is ready for a yes: its dishes, where it goes, and a hash of both. */
+export type Basket = {
+  cart: Parameters<typeof insertOrder>[1];
+  address: string;
+  hash: string;
+};
+
+async function loadOwnCart(tx: Db, userId: string): Promise<Basket> {
+  const profile = await requireProfile(userId, tx);
+  const cart = await loadOrderableCart(tx, userId, profile);
+  return { cart, address: profile.address, hash: hashCart(cart, profile) };
+}
+
 /** Replaces any unused id, so only the newest one can be confirmed. */
-async function issueConfirmation(
+export async function issueConfirmation(
   tx: Db,
   userId: string,
   cartHash: string,
@@ -149,12 +162,20 @@ export async function previewOrder(
   });
 }
 
-export async function placeOrder(
+type PlaceInput = z.output<typeof placeOrderInput> & Partial<z.output<typeof checkoutInput>>;
+
+export const placeOrder = (userId: string, input: PlaceInput) =>
+  placeConfirmed(userId, input, loadOwnCart, (tx) => clearCart(tx, userId));
+
+/**
+ * The only way from a yes to an order. `load` makes every check again, and an
+ * id for one kind of basket never fits another, because the hashes differ.
+ */
+export async function placeConfirmed(
   userId: string,
-  {
-    confirmation_id,
-    payment_method = DEFAULT_PAYMENT,
-  }: z.output<typeof placeOrderInput> & Partial<z.output<typeof checkoutInput>>,
+  { confirmation_id, payment_method = DEFAULT_PAYMENT }: PlaceInput,
+  load: (tx: Db, userId: string) => Promise<Basket>,
+  afterwards: (tx: Db, orderId: string) => Promise<void>,
 ) {
   const result = await getDb().transaction(async (tx) => {
     // Two calls with the same id wait here, so the second one sees it used.
@@ -192,9 +213,8 @@ export async function placeOrder(
     }
 
     // Check everything again: the profile or restaurant may have changed.
-    const profile = await requireProfile(userId, tx);
-    const cart = await loadOrderableCart(tx, userId, profile);
-    if (hashCart(cart, profile) !== confirmation.cartHash) {
+    const { cart, address, hash } = await load(tx, userId);
+    if (hash !== confirmation.cartHash) {
       throw new HttpError(
         409,
         "cart_changed",
@@ -217,7 +237,7 @@ export async function placeOrder(
     const orderId = await insertOrder(tx, cart, {
       userId,
       confirmationId: confirmation.id,
-      address: profile.address,
+      address,
       placedAt: now,
       paymentMethod: payment_method,
     });
@@ -225,7 +245,7 @@ export async function placeOrder(
       .update(confirmations)
       .set({ usedAt: now })
       .where(eq(confirmations.id, confirmation.id));
-    await clearCart(tx, userId);
+    await afterwards(tx, orderId);
     return { order: await trackOrder(userId, orderId, tx) };
   });
 

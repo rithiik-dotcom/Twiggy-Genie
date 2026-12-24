@@ -1,11 +1,11 @@
 "use client";
 
-import { Banknote, Bike, CalendarClock, Check, CreditCard, Smartphone } from "lucide-react";
+import { Bike, CalendarClock, Check } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { previewOrder } from "@/server/orders";
-import { DEFAULT_PAYMENT, PAYMENT_METHODS, PAYMENT_NAMES, type PaymentMethod } from "@/domain/payment";
+import { DEFAULT_PAYMENT, type PaymentMethod } from "@/domain/payment";
 import { ADDRESS_NAMES, type AddressLabel } from "@/domain/addresses";
 import { ADDRESS_ICONS, type SavedAddress } from "./addresses";
 import { call } from "./api";
@@ -13,6 +13,7 @@ import { Bill } from "./bill";
 import { Genie } from "./art/genie";
 import { Dialog } from "./dialog";
 import { nth } from "./motion/text";
+import { PaymentChoice } from "./payment-choice";
 import { ScheduleForm } from "./schedule-form";
 import { useShop, type Order } from "./shop";
 
@@ -111,8 +112,6 @@ export function useCheckout() {
 
   return { step, busy, leftOut, payment, setPayment, start, check, deliverTo, place, schedule, close };
 }
-
-const PAYMENT_ICONS = { upi: Smartphone, card: CreditCard, cash: Banknote };
 
 /** Thrown up in a fan. Fixed numbers, so it looks the same every time. */
 const CONFETTI = Array.from({ length: 36 }, (_, i) => ({
@@ -267,31 +266,7 @@ export function Checkout({
           <CalendarClock className="size-4" aria-hidden="true" /> Order later or every day
         </button>
       )}
-      <fieldset className="mt-5 border-t border-line pt-4">
-        <legend className="sr-only">How would you like to pay?</legend>
-        <p className="font-semibold" aria-hidden="true">How would you like to pay?</p>
-        <div className="mt-2 grid grid-cols-3 gap-2">
-          {PAYMENT_METHODS.map((method, i) => {
-            const Icon = PAYMENT_ICONS[method];
-            return (
-              <label key={method} style={nth(i + 5)} className="choice deal-in relative flex-col justify-center gap-1 px-2 pt-3 text-center text-base leading-tight">
-                <input
-                  type="radio"
-                  name="payment"
-                  className="sr-only"
-                  checked={payment === method}
-                  onChange={() => setPayment(method)}
-                />
-                <Icon key={String(payment === method)} className={`size-5 ${payment === method ? "animate-pop" : ""}`} aria-hidden="true" />
-                {PAYMENT_NAMES[method]}
-              </label>
-            );
-          })}
-        </div>
-        <p className="mt-3 rounded-xl bg-brand-soft px-3 pt-2.5 pb-2 text-base">
-          This is a demo. No real money is taken, and we never ask for card or UPI details.
-        </p>
-      </fieldset>
+      <PaymentChoice payment={payment} setPayment={setPayment} />
       <button type="button" className={`button sticky bottom-4 mt-6 w-full shadow-card ${busy ? "shimmer" : ""}`} disabled={busy} onClick={() => place(preview, id)}>
         {busy ? "Placing your order…" : `Place order, ₹${preview.total}`}
       </button>

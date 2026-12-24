@@ -1,0 +1,97 @@
+"use client";
+
+import { useState } from "react";
+import { DEFAULT_PAYMENT, type PaymentMethod } from "@/domain/payment";
+import type { previewGroup } from "@/server/groups";
+import { call } from "./api";
+import { Bill } from "./bill";
+import { Dialog } from "./dialog";
+import { PaymentChoice } from "./payment-choice";
+
+type Preview = Awaited<ReturnType<typeof previewGroup>>;
+
+/** Only the host sees this: the whole bill, then one yes, or two above ₹2,000. */
+export function GroupCheckout({ groupId, onOrdered }: { groupId: string; onOrdered: () => Promise<void> }) {
+  const [preview, setPreview] = useState<Preview | null>(null);
+  /** The id for the second yes, once the server has asked for it. */
+  const [secondId, setSecondId] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [payment, setPayment] = useState<PaymentMethod>(DEFAULT_PAYMENT);
+  const [busy, setBusy] = useState(false);
+
+  function close() {
+    setPreview(null);
+    setSecondId(null);
+    setProblem(null);
+  }
+
+  async function check() {
+    close();
+    setBusy(true);
+    const { data, error } = await call<Preview>("POST", `/api/groups/${groupId}/preview`);
+    setBusy(false);
+    if (data) setPreview(data);
+    else setProblem(error.message);
+  }
+
+  async function place(id: string) {
+    setBusy(true);
+    const { error } = await call("POST", `/api/groups/${groupId}/order`, {
+      confirmation_id: id,
+      payment_method: payment,
+    });
+    if (!error) {
+      await onOrdered();
+      close();
+    } else if (error.code === "second_confirmation_required" && error.confirmation_id) {
+      setSecondId(error.confirmation_id);
+    } else {
+      setPreview(null);
+      setProblem(error.message);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <button type="button" className="button w-full" disabled={busy} onClick={() => void check()}>
+        Check the group order
+      </button>
+      {problem && (
+        <Dialog title="Not ordered yet" onClose={close}>
+          <p role="alert" className="text-muted">{problem}.</p>
+          <button type="button" className="button mt-6 w-full" onClick={() => void check()}>
+            Check the order again
+          </button>
+        </Dialog>
+      )}
+      {preview && (
+        <Dialog
+          key={secondId}
+          title={secondId ? `Spend ₹${preview.total}?` : "Check the group order"}
+          onClose={close}
+        >
+          {secondId ? (
+            <p className="text-muted">
+              Nothing is ordered yet. Orders above ₹2,000 need a second yes.
+            </p>
+          ) : (
+            <>
+              <p className="mb-3 font-semibold">{preview.restaurant.name}</p>
+              <Bill {...preview} warnings={[]} />
+              <PaymentChoice payment={payment} setPayment={setPayment} />
+            </>
+          )}
+          <button
+            type="button"
+            className="button mt-6 w-full"
+            disabled={busy}
+            onClick={() => void place(secondId ?? preview.confirmation_id)}
+          >
+            {busy ? "Placing the order…" : secondId ? "Yes, order it" : `Place order, ₹${preview.total}`}
+          </button>
+        </Dialog>
+      )}
+    </>
+  );
+}
