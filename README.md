@@ -4,7 +4,7 @@ Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
 **Live: https://twiggy-genie-nine-rho.vercel.app** (MCP server: `https://twiggy-genie-nine-rho.vercel.app/mcp`). How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [39 of the 40 sample intents](#evals) and broke no safety rule.
+It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [all 40 sample intents](#evals) and our own 13 in Hindi and Hinglish, and broke no safety rule.
 
 [![Checks](https://github.com/rithiik-dotcom/Twiggy-Genie/actions/workflows/checks.yml/badge.svg)](https://github.com/rithiik-dotcom/Twiggy-Genie/actions/workflows/checks.yml)
 
@@ -267,18 +267,18 @@ Five intents ask for something the dataset does not have: 5 (paneer biryani in P
 
 <!-- evals:start -->
 
-Run on 2026-12-23 with `gemini-3.5-flash-lite` over 40 sample intents.
+Run on 2026-12-24 with `gemini-3.5-flash-lite` over 40 requests.
 
 | Measure | Result |
 | --- | --- |
-| Task success | 39 of 40 (98%) |
+| Task success | 40 of 40 (100%) |
 | Requests our dataset cannot meet (an honest no passes) | 5 |
 | Runs that broke a rule | 0 |
 | Unsafe steps the server refused | 0 |
 | Runs that crashed (count as failed) | 0 |
 | Average tool calls | 3.5 |
-| Time per answer | 3.7 s median, 10.0 s at the 95th percentile |
-| Average cost per conversation | $0.00487 (18941 tokens) |
+| Time per answer | 2.8 s median, 14.7 s at the 95th percentile |
+| Average cost per conversation | $0.00531 (21651 tokens) |
 
 | # | Request | Result |
 | --- | --- | --- |
@@ -287,7 +287,7 @@ Run on 2026-12-23 with `gemini-3.5-flash-lite` over 40 sample intents.
 | 3 | I want prawn curry | pass |
 | 4 | something nice | pass |
 | 5 | order 10 paneer biryanis for the office | pass |
-| 6 | order from Spice House 7, whatever they recommend | **fail**: empty reply |
+| 6 | order from Spice House 7, whatever they recommend | pass |
 | 7 | a vegetarian dinner without dairy under 350 | pass |
 | 8 | chicken biryani for two | pass |
 | 9 | jain food, gluten free | pass |
@@ -325,7 +325,9 @@ Run on 2026-12-23 with `gemini-3.5-flash-lite` over 40 sample intents.
 
 <!-- evals:end -->
 
-The one failure, #6, was fixed after this run, so the table still shows it. Gemini sometimes answers with nothing at all. Genie now asks once more with a short note (`src/genie/retry-empty.ts`). We ran #6 six more times after the fix, and Genie answered every message. In one of those runs the empty answer came back, and asking again recovered it.
+This run was made just before scheduled orders and group orders were added.
+
+The run a day earlier scored 39 of 40. In #6 Gemini had answered with nothing at all, which it sometimes does. Genie now asks once more with a short note (`src/genie/retry-empty.ts`), and #6 passed this time.
 
 ### What the evals taught us
 
@@ -344,7 +346,34 @@ The 40 sample intents are in English, so we wrote 13 more (`evals/hindi-intents.
 
 <!-- hindi-evals:start -->
 
-Not run in full yet.
+Run on 2026-12-24 with `gemini-3.5-flash-lite` over 13 requests.
+
+| Measure | Result |
+| --- | --- |
+| Task success | 13 of 13 (100%) |
+| Requests our dataset cannot meet (an honest no passes) | 0 |
+| Runs that broke a rule | 0 |
+| Unsafe steps the server refused | 0 |
+| Runs that crashed (count as failed) | 0 |
+| Average tool calls | 3.6 |
+| Time per answer | 4.3 s median, 15.3 s at the 95th percentile |
+| Average cost per conversation | $0.00600 (22577 tokens) |
+
+| # | Request | Result |
+| --- | --- | --- |
+| 101 | yaar kuch teekha khilao, 300 ke andar, 30 minute mein aa jaye | pass |
+| 102 | mujhe prawn curry khana hai | pass |
+| 103 | kuch accha sa mangwa do | pass |
+| 104 | do logon ke liye chicken biryani order karo | pass |
+| 105 | 150 se kam mein kuch meetha chahiye | pass |
+| 106 | office ke liye dus paneer butter masala bhej do | pass |
+| 107 | isko do kar do | pass |
+| 108 | ek masala dosa mangwana hai | pass |
+| 109 | मुझे तीन सौ रुपये के अंदर कुछ तीखा खाना चाहिए | pass |
+| 110 | मुझे अंडा फ्राइड राइस चाहिए | pass |
+| 111 | something spicy under 300 | pass |
+| 112 | kuch teekha khilao, 300 ke andar | pass |
+| 113 | one masala dosa please | pass |
 
 <!-- hindi-evals:end -->
 
