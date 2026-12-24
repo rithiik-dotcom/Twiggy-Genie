@@ -266,7 +266,13 @@ export function GroupOrder({
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col lg:flex-row-reverse lg:gap-10 lg:px-8">
-      <aside className="px-4 pt-6 lg:sticky lg:top-0 lg:max-h-dvh lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:px-0 lg:pb-8">
+      <aside
+        className={
+          status === "open"
+            ? "px-4 pt-6 lg:sticky lg:top-0 lg:max-h-dvh lg:w-96 lg:shrink-0 lg:overflow-y-auto lg:px-0 lg:pb-8"
+            : "mx-auto w-full max-w-xl px-4 py-6"
+        }
+      >
         <h1 className="text-3xl leading-tight">
           {you.is_host ? "Your group order" : `${group.host_name}'s group order`}
         </h1>
