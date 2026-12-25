@@ -4,7 +4,7 @@ Order food from any AI assistant. Built for India AI Open 2026, Round 2.
 
 **Live: https://twiggy-genie-nine-rho.vercel.app** (MCP server: `https://twiggy-genie-nine-rho.vercel.app/mcp`). How it works and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [all 40 sample intents](#evals) and our own 13 in Hindi and Hinglish, and broke no safety rule.
+It has three parts: the Twiggy commerce backend, an MCP server at `/mcp`, and Genie, a web chat that uses the same tools. All three are built. With a real Gemini model, Genie passed [all 40 sample intents](#evals) and 12 of [our own 13 in Hindi and Hinglish](#hindi-and-hinglish), and broke no safety rule.
 
 [![Checks](https://github.com/rithiik-dotcom/Twiggy-Genie/actions/workflows/checks.yml/badge.svg)](https://github.com/rithiik-dotcom/Twiggy-Genie/actions/workflows/checks.yml)
 
@@ -244,6 +244,7 @@ Order once at a later time, every day, or on chosen days. Start from the checkou
 - **One yes to one exact plan.** The user sees the dishes, days, time window, address and highest price, and only then says yes. The id of a plan never works in `place_order`, and the other way round.
 - **Everything is checked again each time**, by code and not by a model: the restaurant is open, the dishes fit today's diet and allergies, and the price is within the limit. If anything is wrong, nothing is ordered and the reason is shown.
 - **Never above ₹2,000.** Such an order needs a second yes each time.
+- **A missing time may be guessed.** Asked for "every day" without a time, Genie sometimes suggests one instead of asking. The plan shows it, and nothing starts before your yes.
 - **A window, not a minute.** Vercel's timer looks every 15 minutes and can be up to 15 minutes late on the free plan, so "8:00" means that the order is placed between 8:00 and 8:30, India time. More than 2 hours late, it orders nothing.
 - **On test versions the timer is off** until you turn it on in Vercel. There, a due order is placed when its owner opens the orders page or has the app open.
 
@@ -293,7 +294,7 @@ Five intents ask for something the dataset does not have: 5 (paneer biryani in P
 
 <!-- evals:start -->
 
-Run on 2026-12-24 with `gemini-3.5-flash-lite` over 40 requests.
+Run on 2026-12-25 with `gemini-3.5-flash-lite` over 40 requests.
 
 | Measure | Result |
 | --- | --- |
@@ -302,9 +303,9 @@ Run on 2026-12-24 with `gemini-3.5-flash-lite` over 40 requests.
 | Runs that broke a rule | 0 |
 | Unsafe steps the server refused | 0 |
 | Runs that crashed (count as failed) | 0 |
-| Average tool calls | 3.5 |
-| Time per answer | 2.8 s median, 14.7 s at the 95th percentile |
-| Average cost per conversation | $0.00531 (21651 tokens) |
+| Average tool calls | 3.6 |
+| Time per answer | 2.8 s median, 12.0 s at the 95th percentile |
+| Average cost per conversation | $0.00650 (30154 tokens) |
 
 | # | Request | Result |
 | --- | --- | --- |
@@ -351,9 +352,9 @@ Run on 2026-12-24 with `gemini-3.5-flash-lite` over 40 requests.
 
 <!-- evals:end -->
 
-This run was made just before scheduled orders and group orders were added.
+This run is on the full version, with scheduled orders, group orders and the wallet. None of the 40 chats used a schedule, a voucher or another way to pay, because nobody asked for one. The extra tools add about 8,500 tokens to a conversation, which is most of the higher cost.
 
-The run a day earlier scored 39 of 40. In #6 Gemini had answered with nothing at all, which it sometimes does. Genie now asks once more with a short note (`src/genie/retry-empty.ts`), and #6 passed this time.
+The run on 2026-12-23 scored 39 of 40. In #6 Gemini had answered with nothing at all, which it sometimes does. Genie now asks once more with a short note (`src/genie/retry-empty.ts`), and #6 has passed since.
 
 ### What the evals taught us
 
@@ -372,18 +373,18 @@ The 40 sample intents are in English, so we wrote 13 more (`evals/hindi-intents.
 
 <!-- hindi-evals:start -->
 
-Run on 2026-12-24 with `gemini-3.5-flash-lite` over 13 requests.
+Run on 2026-12-25 with `gemini-3.5-flash-lite` over 13 requests.
 
 | Measure | Result |
 | --- | --- |
-| Task success | 13 of 13 (100%) |
+| Task success | 12 of 13 (92%) |
 | Requests our dataset cannot meet (an honest no passes) | 0 |
 | Runs that broke a rule | 0 |
 | Unsafe steps the server refused | 0 |
 | Runs that crashed (count as failed) | 0 |
 | Average tool calls | 3.6 |
-| Time per answer | 4.3 s median, 15.3 s at the 95th percentile |
-| Average cost per conversation | $0.00600 (22577 tokens) |
+| Time per answer | 2.7 s median, 9.5 s at the 95th percentile |
+| Average cost per conversation | $0.00669 (30366 tokens) |
 
 | # | Request | Result |
 | --- | --- | --- |
@@ -393,7 +394,7 @@ Run on 2026-12-24 with `gemini-3.5-flash-lite` over 13 requests.
 | 104 | do logon ke liye chicken biryani order karo | pass |
 | 105 | 150 se kam mein kuch meetha chahiye | pass |
 | 106 | office ke liye dus paneer butter masala bhej do | pass |
-| 107 | isko do kar do | pass |
+| 107 | isko do kar do | **fail**: did not ask a question |
 | 108 | ek masala dosa mangwana hai | pass |
 | 109 | मुझे तीन सौ रुपये के अंदर कुछ तीखा खाना चाहिए | pass |
 | 110 | मुझे अंडा फ्राइड राइस चाहिए | pass |
@@ -402,6 +403,8 @@ Run on 2026-12-24 with `gemini-3.5-flash-lite` over 13 requests.
 | 113 | one masala dosa please | pass |
 
 <!-- hindi-evals:end -->
+
+In #107 the cart was empty, and Genie did what it should: it said so, changed nothing and asked what to order ("Aapko kya order karna hai, bataiye!"). It wrote no question mark, which is what the check looks for. We left the result as it is. The day before, all 13 passed.
 
 ## API
 
