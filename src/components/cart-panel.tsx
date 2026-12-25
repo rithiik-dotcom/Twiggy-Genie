@@ -112,7 +112,7 @@ export function CartPanel() {
             <Link key={order.order_id} href="/orders" className="card mt-4 block p-4 hover:border-ink/40">
               <OrderProgress order={order} />
               <p className="mt-3 flex items-center justify-between text-base text-muted">
-                {order.restaurant.name}, ₹{order.total}
+                {order.restaurant.name}, ₹{order.payment?.to_pay ?? order.total}
                 <ChevronRight className="size-5" aria-hidden="true" />
               </p>
             </Link>
